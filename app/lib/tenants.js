@@ -5,7 +5,7 @@
 const crypto = require("crypto");
 const path = require("path");
 
-const POOLED = new Set(["shared/ahprices", "shared/items", "shared/journal"]);
+const POOLED = new Set(["shared/ahprices", "shared/items", "shared/journal", "shared/gatherpool"]);
 const USER_DOC = /^u[0-9a-f]{8}~/;
 const userId = (email) => "u" + crypto.createHash("sha1").update(String(email).trim().toLowerCase()).digest("hex").slice(0, 8);
 

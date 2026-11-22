@@ -436,6 +436,9 @@ div.qc-red { border: 0; }
 .gmap .gn.orange { fill: #ff8040; } .gmap .gn.yellow { fill: #ffff00; } .gmap .gn.green { fill: #40c040; } .gmap .gn.grey { fill: #9d9d9d; } .gmap .gn.red { fill: #ff2020; } .gmap .gn.unknown { fill: #ffffff; }
 .gmap .groute { fill: none; stroke: #4dd2ff; stroke-width: .35; stroke-dasharray: 1.2 .6; opacity: .9; }
 .gmap .gmine { fill: none; stroke: #fff; stroke-width: .25; }
+.gmap .gpool { stroke: #0b0b0b; stroke-width: .1; opacity: .8; }
+.gmap .gpoolf { fill: none; stroke: #b8f0b8; stroke-width: .22; opacity: .8; }
+.gmap .gpoolf.away { stroke: #ffb0b0; }
 .gmap .gn.pool { fill: #4fb3ff; stroke: #04223a; stroke-width: .12; }
 .gmap .gfish { fill: #40c040; stroke: #052b05; stroke-width: .12; opacity: .85; }
 .gmap .gfish.away { fill: #ff4040; stroke: #3a0404; }
@@ -1396,6 +1399,7 @@ details.ab-lv[open] .ab-strip { display: none; }
       <label id="gGreenL"><input type="checkbox" id="gGreen"> include green</label>
       <label id="gGreyL"><input type="checkbox" id="gGrey"> show grey</label>
       <label><input type="checkbox" id="gMine" checked> <span id="gMineT">my gathers</span></label>
+      <label title="Gathering and fishing spots from everyone with a ledger on this hub: positions only"><input type="checkbox" id="gPool" checked> everyone's</label>
       <label><input type="checkbox" id="gMyLv" checked> zones for my level</label>
     </div>
     <div id="gInfo" class="hint"></div>
@@ -4275,6 +4279,7 @@ details.ab-lv[open] .ab-strip { display: none; }
     const add = (zn, why) => { const zid = byName.get(zn); if (!zid) return; const c = cand.get(zid) || { zid, zn, why: new Set(), pools: 0, score: 0 }; if (why) c.why.add(why); cand.set(zid, c); };
     FISH_ROUTE.forEach(([from, to, zones], i) => zones.forEach((z) => add(z, i === band ? "your band" : i < band ? "easier" : "harder")));
     for (const z of Object.keys(fz)) add(z, "you fished here");
+    for (const r of (S.gpool && S.gpool.f) || []) if (!fz[r[0]]) add(r[0], "others fished here");
     for (const n of GA.data.nodes) if (n.kind === "Fishing") for (const [zid, pts] of Object.entries(n.spawns)) { const zn = GA.data.zones[zid]; if (zn) { add(zn, null); cand.get(zid).pools += pts.length; } }
     const out = [];
     for (const c of cand.values()) {
@@ -4313,12 +4318,15 @@ details.ab-lv[open] .ab-strip { display: none; }
       for (const [x, y] of pts) { const c = mk("ellipse", { cx: x, cy: y, rx: 0.6, ry: 0.9, class: "gn pool" }); const tt = mk("title", {}); tt.textContent = n.n; c.append(tt); svg.append(c); }
     }
     const spots = $("gMine").checked ? ((S.fishing && S.fishing.spots) || []).filter((p) => p.z === zn) : [];
+    const pooledF = $("gPool").checked ? ((S.gpool && S.gpool.f) || []).filter((r) => r[0] === zn) : [];
+    for (const r of pooledF) { const c = mk("ellipse", { cx: r[1], cy: r[2], rx: 0.55, ry: 0.82, class: "gpoolf" + (r[3] ? " away" : "") }); const tt = mk("title", {}); tt.textContent = r[3] ? "Someone on this hub lost a fish here" : "Someone on this hub caught a fish here"; c.append(tt); svg.append(c); }
     for (const p of spots) { const c = mk("ellipse", { cx: p.x, cy: p.y, rx: 0.45, ry: 0.68, class: "gfish" + (p.g ? " away" : "") }); const tt = mk("title", {}); tt.textContent = (p.g ? "Got away" : "Caught") + (p.s != null ? ` at skill ${p.s}` : ""); c.append(tt); svg.append(c); }
     const lg = $("gLegend"); lg.replaceChildren(el("h3", null, zn || "Zone"));
     const row = (col, text) => { const d = el("div"); const dot = el("span", "g-dot"); dot.style.background = col; d.append(dot, document.createTextNode(text)); lg.append(d); };
     for (const [nm, c] of [...legend].sort((a, b) => b[1] - a[1])) row("#4fb3ff", `${nm} (${c})`);
     const caught = spots.filter((p) => !p.g).length, lost = spots.length - caught;
     if (spots.length) { row("#40c040", `Your catches (${caught})`); if (lost) row("#ff4040", `Got away (${lost})`); }
+    if (pooledF.length) row("transparent", `Everyone's fishing spots here (${pooledF.length}${S.gpool && S.gpool.people > 1 ? `, from ${S.gpool.people} players` : ""}): rings`);
     const e = ((S.fishing && S.fishing.zones) || {})[zn];
     $("gInfo").textContent = (skill == null ? "This character has no Fishing. " : `Fishing ${skill}. `)
       + (legend.size ? "Blue: fishing pools (QuestieDB's Forever data; it places pools in only a few zones so far). " : "No pools recorded in this zone; any water works for skill-ups. ")
@@ -4373,6 +4381,17 @@ details.ab-lv[open] .ab-strip { display: none; }
     const zn = GA.data.zones[zid];
     const skin = prof === "Skinning";
     const mine = $("gMine").checked ? ((S.gathers && S.gathers.list) || []).filter((g) => g.z === zn && !!g.s === skin && nodes.some((n) => n.id === g.o)) : [];
+    // everyone's gathers on this hub (shared/gatherpool), coloured for your skill like the spawn points
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    const pooled = $("gPool").checked ? ((S.gpool && S.gpool.g) || []).filter((r) => r[1] === zn && !!r[4] === skin && byId.has(r[0])) : [];
+    let pooledShown = 0;
+    for (const r of pooled) {
+      const n = byId.get(r[0]), col = gColor(n.sk, skill);
+      if (col === "grey" && !$("gGrey").checked) continue;
+      pooledShown++;
+      const d = mk("rect", { x: r[2] - 0.45, y: r[3] - 0.68, width: 0.9, height: 1.35, class: "gpool", fill: GCOL[col] || "#fff", transform: `rotate(45 ${r[2]} ${r[3]})` });
+      const tt = mk("title", {}); tt.textContent = `${n.n}: someone on this hub gathered here`; d.append(tt); svg.append(d);
+    }
     for (const g of mine) svg.append(mk("ellipse", { cx: g.x, cy: g.y, rx: 0.9, ry: 1.35, class: "gmine" }));
     // the loop (thinned to one point per 2% square when there are many)
     let pts = routePts;
@@ -4381,10 +4400,11 @@ details.ab-lv[open] .ab-strip { display: none; }
     if (loop.length > 2) svg.append(mk("polyline", { points: [...loop, loop[0]].map((p) => p.join(",")).join(" "), class: "groute" }));
     const lg = $("gLegend"); lg.replaceChildren(el("h3", null, zn || "Zone"));
     for (const [nm, v] of [...legend].sort((a, b) => (a[1].sk ?? 999) - (b[1].sk ?? 999))) { const p = el("div"); const dot = el("span", "g-dot"); dot.style.background = GCOL[v.col]; p.append(dot, document.createTextNode(`${nm} `), el("span", "muted", `${v.lv ? `level ${v.lv[0]}${v.lv[1] > v.lv[0] ? "–" + v.lv[1] : ""} · ` : ""}${v.sk != null ? "needs " + v.sk + " · " : ""}${v.count} spots`)); lg.append(p); }
+    if (pooledShown) { const p2 = el("div"); const dot = el("span", "g-dot"); dot.style.background = "#d9c9a8"; dot.style.transform = "rotate(45deg)"; dot.style.borderRadius = "1px"; p2.append(dot, document.createTextNode(`Everyone's gathers here (${pooledShown}${S.gpool && S.gpool.people > 1 ? `, from ${S.gpool.people} players` : ""})`)); lg.append(p2); }
     const myHere = mine.length, myAll = ((S.gathers && S.gathers.list) || []).length;
     $("gInfo").textContent = (skill == null ? `This character has no ${prof}. ` : `${prof} ${skill}. `) + (loop.length > 2 ? `The dashed loop runs through ${pts.length} skill-up spot${pts.length === 1 ? "" : "s"}${pts.length < routePts.length ? ` (${routePts.length} in all)` : ""}.` : "Not enough skill-up spots here for a route.") + (myAll ? ` You've gathered ${myHere} here (${myAll} recorded in all).` : "");
   }
-  for (const id of ["gProf", "gGreen", "gGrey", "gMine", "gMyLv"]) $(id).onchange = () => renderGather();
+  for (const id of ["gProf", "gGreen", "gGrey", "gMine", "gMyLv", "gPool"]) $(id).onchange = () => renderGather();
   $("gZoneSel").onchange = () => { GA.zone = $("gZoneSel").value; renderGather(); };
   function renderRecipes() {
     try { renderProfPlan(); } catch (e) { console.error(e); }
@@ -6066,6 +6086,7 @@ details.ab-lv[open] .ab-strip { display: none; }
     db.doc("state/chainq").onSnapshot((s) => { S.chainq = s.exists ? s.data() : null; if (BOOKS.data) renderChains(); }, () => {});
     db.doc("state/secrets").onSnapshot((s) => { S.secrets = s.exists ? s.data() : null; if (BOOKS.data) renderSecrets(); }, () => {});
     db.doc("shared/secretticks").onSnapshot((s) => { S.secretTicks = s.exists ? s.data() : null; if (BOOKS.data) renderSecrets(); }, () => {});
+    db.doc("shared/gatherpool").onSnapshot((s) => { S.gpool = s.exists ? s.data() : null; try { renderGather(); } catch (e) { console.error(e); } }, () => {});
     db.doc("shared/favorites").onSnapshot((s) => { if (!s.exists) return; FAV.ids = new Set((s.data().ids || []).filter((x) => typeof x === "string")); try { localStorage.setItem("ll-favs", JSON.stringify([...FAV.ids])); } catch {} applyFavs(); }, () => {});
     db.doc("shared/craftplan").onSnapshot((s) => { S.craftPlan = s.exists ? s.data() : null; }, () => {});
     db.doc("shared/knownrecipes").onSnapshot((s) => { S.known = s.exists ? s.data() : null; renderRecipes(); }, () => {});

@@ -27,6 +27,8 @@ function CreateFrame(kind, name, parent)
   function fr:Hide() self.shown = false end
   function fr:IsShown() return self.shown end
   function fr:SetPoint(...) self.point = { ... } end
+  function fr:HookScript(n, fn) local h = rawget(self, 'hooks') or {}; rawset(self, 'hooks', h); h[n] = fn end
+  function fr:SetChecked(v) rawset(self, 'checked', v) end
   function fr:SetAttribute(k, v) local a = rawget(self, "attrs") or {}; rawset(self, "attrs", a); a[k] = v end
   function fr:GetPoint() local p = self.point or {} return p[1], p[2], p[3], p[4], p[5] end
   fr.fonts = {}
@@ -385,30 +387,32 @@ L.execute('''KNOWN_SPELLS = { [1126] = true, [8921] = true, [774] = true, [467] 
 IsPlayerSpell = function(id) return KNOWN_SPELLS[id] or false end''')
 print('level now:', L.eval('UnitLevel("player")'))
 slash_('train list')
-slash_('train')
-_tw = L.globals().LevelingLedgerTraining
-_rowsf = 'function() local t = {} for _, fr in ipairs(FRAMES) do if type(fr.name) == "table" and fr.shown and fr.item then t[#t + 1] = (fr.name.text or "") .. " | " .. (fr.rank.text or "") .. " | " .. (fr.right.text or "") end end return t end'
+# the spellbook tab: a spellbook with three category tabs; ours joins them, its page covers the spells
+L.execute('''CreateFrame("Frame", "SpellBookFrame"); CreateFrame("Frame", "SpellBookSpellIconsFrame", SpellBookFrame)
+for i = 1, 3 do CreateFrame("CheckButton", "SpellBookSkillLineTab" .. i, SpellBookFrame) end''')
+fire('ADDON_LOADED', 'Blizzard_SpellBook')
+L.execute('SpellBookFrame.hooks.OnShow(SpellBookFrame)')
+_tab, _page = L.globals().LevelingLedgerTrainingTab, L.globals().LevelingLedgerTrainingPage
+print('spellbook tab:', bool(_tab), '| anchored to', _tab.point[1] if _tab and _tab.point else None, L.eval('LevelingLedgerTrainingTab.point[2] == SpellBookSkillLineTab3'), '| badge:', _tab.count.text, '| page shown:', _page.shown)
+_tab.scripts.OnClick(_tab)
+print('after clicking the tab: page shown', _page.shown, '| checked', _tab.checked)
+_rowsf = 'function() local t = {} for _, fr in ipairs(FRAMES) do if type(fr.name) == "table" and fr.shown and type(fr.item) == "table" then t[#t + 1] = (fr.name.text or "") .. " | " .. (fr.rank.text or "") .. " | " .. (fr.right.text or "") end end return t end'
 import re as _re
 _clean = lambda r: _re.sub(r'\|c[0-9a-f]{8}|\|r|\|T[^|]*\|t ', '', r)
-print('training window:', _tw.shown, '|', _clean(_tw.total.text), '| button-less count via list')
-for r in list(L.eval(_rowsf)().values()): print('   ', _clean(r))
-# fold "Available now", then unfold it; shift-click links; right-click ignores, right-click in Ignored takes it back
-_hdr = L.eval('function() for _, fr in ipairs(FRAMES) do if type(fr.name) == "table" and fr.item and fr.item.head and fr.item.head.key == "now" then return fr end end end')()
-_hdr.scripts.OnClick(_hdr, 'LeftButton'); print('folded:', [_clean(r) for r in list(L.eval(_rowsf)().values())][:3])
-_hdr.scripts.OnClick(_hdr, 'LeftButton')
-_first = L.eval('function() for _, fr in ipairs(FRAMES) do if type(fr.name) == "table" and fr.item and fr.item.id and fr.item.group == "now" then return fr end end end')()
+for r in list(L.eval(_rowsf)().values())[:18]: print('   ', _clean(r))
+L.execute('SpellBookSkillLineTab1.hooks.OnClick(SpellBookSkillLineTab1)')
+print('after clicking a spellbook tab: page shown', _page.shown, '| checked', _tab.checked)
+_tab.scripts.OnClick(_tab); L.execute('SpellBookFrame.hooks.OnHide(SpellBookFrame)'); print('after closing the spellbook: page shown', _page.shown)
+L.execute('SpellBookFrame.hooks.OnShow(SpellBookFrame)'); print('spellbook opened again on our tab: page shown', _page.shown)
+# folding, shift-click linking, ignore and take back (on the spellbook page)
+_hdr = L.eval('function() for _, fr in ipairs(FRAMES) do if type(fr.name) == "table" and fr.shown and type(fr.item) == "table" and fr.item.head and fr.item.head.key == "now" then return fr end end end')()
+_hdr.scripts.OnClick(_hdr, 'LeftButton'); print('folded:', [_clean(r) for r in list(L.eval(_rowsf)().values())][:2]); _hdr.scripts.OnClick(_hdr, 'LeftButton')
+_first = L.eval('function() for _, fr in ipairs(FRAMES) do if type(fr.name) == "table" and fr.shown and type(fr.item) == "table" and fr.item.id and fr.item.group == "now" then return fr end end end')()
 L.execute('LINKED = nil; ChatEdit_InsertLink = function(l) LINKED = l end; GetSpellLink = function(id) return "|cff71d5ff|Hspell:" .. id .. "|h[spell]|h|r" end; SHIFT = true; IsShiftKeyDown = function() return SHIFT end')
-_first.scripts.OnClick(_first, 'LeftButton'); print('shift-click linked:', L.eval('LINKED'))
-L.execute('SHIFT = false')
-_first.scripts.OnClick(_first, 'RightButton')
-print('ignored:', list(L.eval('LevelingLedgerDB.trainIgnore').keys()), '|', _clean(_tw.total.text))
-L.execute('LevelingLedgerDB.trainFolded.ignored = nil')
-_hdr = L.eval('function() for _, fr in ipairs(FRAMES) do if type(fr.name) == "table" and fr.item and type(fr.item) == "table" and fr.item.head and fr.item.head.key == "now" then return fr end end end')()
-_hdr.scripts.OnClick(_hdr, 'LeftButton')
-_tw.scripts.OnMouseWheel(_tw, -30)
-_ig = L.eval('function() for _, fr in ipairs(FRAMES) do if type(fr.name) == "table" and fr.shown and type(fr.item) == "table" and fr.item.group == "ignored" then return fr end end end')()
-print('ignored row:', _clean(_ig.name.text) if _ig else None); _ig.scripts.OnClick(_ig, 'RightButton')
-print('after right-click in Ignored:', list(L.eval('LevelingLedgerDB.trainIgnore').keys()))
+_first.scripts.OnClick(_first, 'LeftButton'); print('shift-click linked:', L.eval('LINKED')); L.execute('SHIFT = false')
+_first.scripts.OnClick(_first, 'RightButton'); print('ignored:', list(L.eval('LevelingLedgerDB.trainIgnore').keys()), '| badge now', _tab.count.text)
+# the window (/ledger train) shows the same list
+slash_('train'); _tw = L.globals().LevelingLedgerTraining; print('window:', _tw.shown, '|', _clean(L.eval('function() for _, fr in ipairs(FRAMES) do if type(fr.name) == "table" and fr.shown and type(fr.item) == "table" and fr.item.head then return fr.name.text end end end')()))
 slash_('train reset'); print('after reset:', len(list(L.eval('LevelingLedgerDB.trainIgnore').keys())), 'ignored')
 L.execute('TradeSkillFrame_SetSelection(3)')
 helper = L.eval('function() for _, fr in ipairs(FRAMES) do if fr.fonts and fr.fonts[1] and fr.fonts[1].text and fr.fonts[1].text:find("alts\' materials") then return fr.fonts[1].text end end end')()

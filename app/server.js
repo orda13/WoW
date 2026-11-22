@@ -15,6 +15,7 @@ const { startUpdater } = require("./lib/updater");
 const { characters, charStore } = require("./lib/characters");
 const { mergeInventories, tidyInventories } = require("./lib/inventory");
 const { updateKnown } = require("./lib/knownrecipes");
+const { updatePool } = require("./lib/gatherpool");
 const { readSaved } = require("./lib/addon-import");
 const { buildSummary, writeShared } = require("./lib/summary");
 const { tenantStore, viewPath, users, tenantFor, accessConfig, charConfig, userDir } = require("./lib/tenants");
@@ -126,6 +127,22 @@ store.on("change", (ev) => {
   clearTimeout(knownTimers.get(uid)); knownTimers.set(uid, setTimeout(() => refreshKnown(t), 1500));
 });
 for (const t of allTenants()) refreshKnown(t);
+// everyone's gathering and fishing spots, pooled for the Gathering maps (shared/gatherpool: positions only),
+// rebuilt a little after anyone's gathers or fishing change, and at startup
+let poolT = null;
+function refreshPool() {
+  try {
+    const stores = [], ts = allTenants();
+    for (const t of ts) for (const c of charsOf(t)) stores.push(storeOf(t, c.id));
+    const people = ts.filter((t) => charsOf(t).some((c) => { const st = storeOf(t, c.id); return ((st.get("state/gathers") || {}).list || []).length || ((st.get("state/fishing") || {}).spots || []).length; })).length;
+    if (updatePool(store, stores, people)) log("Updated the pooled gathering map");
+  } catch (e) { log("Couldn't update the pooled gathering map: " + e.message); }
+}
+store.on("change", (ev) => {
+  if (!/^(u[0-9a-f]{8}~)?(c[0-9a-f]{8}\.)?state\/(gathers|fishing)$/.test(ev.path || "")) return;
+  clearTimeout(poolT); poolT = setTimeout(refreshPool, 10000);
+});
+setTimeout(refreshPool, 5000);
 // Blizzard sync for one character, or everyone's, one after another
 function syncOne(t, c, why) {
   log(`Blizzard sync for ${c.character || "the main character"}${t.uid ? " (" + t.label + ")" : ""} (${why})`);
