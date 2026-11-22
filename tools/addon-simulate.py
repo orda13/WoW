@@ -31,13 +31,27 @@ function CreateFrame(kind, name, parent)
   function fr:SetChecked(v) rawset(self, 'checked', v) end
   function fr:SetAttribute(k, v) local a = rawget(self, "attrs") or {}; rawset(self, "attrs", a); a[k] = v end
   function fr:GetPoint() local p = self.point or {} return p[1], p[2], p[3], p[4], p[5] end
+  -- geometry, for frames a test places (geo = { left, top, width, height }); children of the parent
+  fr.kind = kind
+  function fr:GetChildren() local k = rawget(self, "kids") or {} return table.unpack(k) end
+  function fr:IsObjectType(t) return t == kind or (t == "Button" and kind == "CheckButton") end
+  function fr:GetLeft() local g = rawget(self, "geo") return g and g[1] end
+  function fr:GetTop() local g = rawget(self, "geo") return g and g[2] end
+  function fr:GetRight() local g = rawget(self, "geo") return g and g[1] + g[3] end
+  function fr:GetBottom() local g = rawget(self, "geo") return g and g[2] - g[4] end
+  function fr:GetWidth() local g = rawget(self, "geo") return g and g[3] or rawget(self, "w") end
+  function fr:GetHeight() local g = rawget(self, "geo") return g and g[4] or rawget(self, "h") end
+  function fr:SetSize(w, h) rawset(self, "w", w); rawset(self, "h", h) end
+  function fr:GetRegions() return table.unpack(rawget(self, "regions") or {}) end
   fr.fonts = {}
   function fr:CreateFontString() local fs = obj({ text = "" }) function fs:SetText(t) self.text = t end table.insert(fr.fonts, fs) return fs end
   function fr:CreateTexture() return obj({}) end
-  if name then _G[name] = obj(fr) end
+  local o = obj(fr)
+  if parent and type(parent) == "table" then local k = rawget(parent, "kids") or {}; rawset(parent, "kids", k); k[#k + 1] = o end
+  if name then _G[name] = o end
   if not FRAME then FRAME = fr end
   FRAMES = FRAMES or {}; table.insert(FRAMES, fr)
-  return obj(fr)
+  return o
 end
 function UnitName(u) if u == "player" then return "Talwyn" elseif u == "npc" then return NPCNAME else return "Mob" end end
 function GetRealmName() return "Normal" end
@@ -404,6 +418,26 @@ L.execute('SpellBookSkillLineTab1.hooks.OnClick(SpellBookSkillLineTab1)')
 print('after clicking a spellbook tab: page shown', _page.shown, '| checked', _tab.checked)
 _tab.scripts.OnClick(_tab); L.execute('SpellBookFrame.hooks.OnHide(SpellBookFrame)'); print('after closing the spellbook: page shown', _page.shown)
 L.execute('SpellBookFrame.hooks.OnShow(SpellBookFrame)'); print('spellbook opened again on our tab: page shown', _page.shown)
+# WoW Forever's spellbook: no SpellBookSkillLineTab names; a row of unnamed square tabs under the title, close and
+# maximise buttons at the top right, the parchment page below. Ours goes after the last tab, the page over the parchment.
+L.execute('''for i = 1, 3 do SpellBookSkillLineTab1.shown = false; _G["SpellBookSkillLineTab" .. i].shown = false end
+SpellBookFrame.geo = { 100, 900, 800, 600 }
+local close = CreateFrame("Button", nil, SpellBookFrame); close.geo = { 870, 898, 24, 24 }
+local max = CreateFrame("Button", nil, SpellBookFrame); max.geo = { 846, 898, 24, 24 }
+local bar = CreateFrame("Frame", nil, SpellBookFrame); bar.geo = { 110, 850, 300, 50 }
+FTABS = {}
+for i = 1, 4 do local t = CreateFrame("CheckButton", nil, bar); t.geo = { 120 + (i - 1) * 46, 846, 40, 40 }
+  local border = { shown = true, IsObjectType = function(_, k) return k == "Texture" end, IsShown = function() return true end, GetDrawLayer = function() return "BORDER", 1 end,
+    GetAtlas = function() return "spellbook-tab-border" end, GetWidth = function() return 44 end, GetHeight = function() return 44 end,
+    GetLeft = function() return t.geo[1] - 2 end, GetTop = function() return t.geo[2] + 2 end, GetBlendMode = function() return "BLEND" end }
+  t.regions = { border }; FTABS[i] = t end
+PARCH = CreateFrame("Frame", nil, SpellBookFrame); PARCH.geo = { 110, 795, 780, 480 }
+PARCH.regions = { { IsObjectType = function(_, k) return k == "Texture" end, IsShown = function() return true end, GetAtlas = function() return "spellbook-parchment" end,
+  GetWidth = function() return 780 end, GetHeight = function() return 480 end } }
+SpellBookSpellIconsFrame.shown = false''')
+L.execute('SpellBookFrame.hooks.OnShow(SpellBookFrame)')
+print('Forever spellbook: tab after the 4th tab', L.eval('LevelingLedgerTrainingTab.point[1] == "LEFT" and LevelingLedgerTrainingTab.point[2] == FTABS[4] and LevelingLedgerTrainingTab.point[3]'), 'gap', L.eval('LevelingLedgerTrainingTab.point[4]'),
+      '| dressed like them', L.eval('LevelingLedgerTrainingTab.icon ~= nil and #(LevelingLedgerDB.errors or {}) == 0'), '| page on the parchment', L.eval('LevelingLedgerTrainingPage.point[2] == PARCH'), '| errors', L.eval('#(LevelingLedgerDB.errors or {})'))
 # folding, shift-click linking, ignore and take back (on the spellbook page)
 _hdr = L.eval('function() for _, fr in ipairs(FRAMES) do if type(fr.name) == "table" and fr.shown and type(fr.item) == "table" and fr.item.head and fr.item.head.key == "now" then return fr end end end')()
 _hdr.scripts.OnClick(_hdr, 'LeftButton'); print('folded:', [_clean(r) for r in list(L.eval(_rowsf)().values())][:2]); _hdr.scripts.OnClick(_hdr, 'LeftButton')

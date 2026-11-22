@@ -139,9 +139,13 @@ local function fillView(v)
       end
     end
   end
-  v.offset = math.max(0, math.min(v.offset or 0, #items - #v.rows))
+  local fw, fh = v.frame:GetWidth() or 0, v.frame:GetHeight() or 0
+  local shown = #v.rows
+  if v.style == "book" and fh > 150 then shown = math.max(5, math.min(#v.rows, math.floor((fh - 84) / ROW_H))) end
+  v.offset = math.max(0, math.min(v.offset or 0, #items - shown))
   for i, b in ipairs(v.rows) do
-    local it = items[i + v.offset]
+    if v.style == "book" and fw > 200 then b:SetWidth(fw - 28); b.name:SetWidth((fw - 28) * 0.58); b.rank:ClearAllPoints(); b.rank:SetPoint("LEFT", (fw - 28) * 0.6, 0) end
+    local it = i <= shown and items[i + v.offset] or nil
     b.item = it
     if not it then b:Hide()
     else
@@ -262,33 +266,122 @@ end
 -- spellbook's spell pages with parchment while it's chosen; any other tab, or closing the book, puts the spells back.
 local tab, page, tabOn = nil, nil, false
 local function book() return rawget(_G, "SpellBookFrame") or rawget(_G, "PlayerSpellsFrame") end
-local function skillTabs()
+local function visible(f) return f and f.IsShown and f:IsShown() and f.GetLeft and f:GetLeft() and f:GetTop() end
+local function kids(f, depth, out)
+  out = out or {}
+  if depth <= 0 or not (f and f.GetChildren) then return out end
+  for _, c in ipairs({ f:GetChildren() }) do if c ~= tab and c ~= page then out[#out + 1] = c; kids(c, depth - 1, out) end end
+  return out
+end
+-- the spellbook's category tabs: classic names (SpellBookSkillLineTab1, 2, ...); otherwise, as WoW Forever's spellbook
+-- has them, the row of square buttons near its top, under the title bar (close and maximise buttons left out)
+local function skillTabs(b)
   local list = {}
   for i = 1, 12 do local t = rawget(_G, "SpellBookSkillLineTab" .. i); if t and t.IsShown and t:IsShown() then list[#list + 1] = t end end
-  return list
+  if #list > 0 or not visible(b) then return list, "classic" end
+  local top, left, right = b:GetTop(), b:GetLeft(), b:GetRight() or (b:GetLeft() + (b:GetWidth() or 0))
+  local found = {}
+  for _, c in ipairs(kids(b, 4)) do
+    if visible(c) and c.IsObjectType and (c:IsObjectType("Button")) then
+      local w, h = c:GetWidth() or 0, c:GetHeight() or 0
+      local below = top - c:GetTop()
+      if w >= 24 and w <= 60 and math.abs(w - h) <= 6 and below >= 28 and below <= 130 and c:GetLeft() < left + (right - left) * 0.6 then found[#found + 1] = c end
+    end
+  end
+  table.sort(found, function(x, y) return x:GetLeft() < y:GetLeft() end)
+  -- the row: buttons level with the first one
+  local row = {}
+  for _, c in ipairs(found) do if not row[1] or math.abs(c:GetTop() - row[1]:GetTop()) <= 6 then row[#row + 1] = c end end
+  return row, "found"
+end
+-- the spellbook's page area: its biggest panel under the tabs
+local function contentArea(b, tabs)
+  if not visible(b) then return nil end
+  local floor = (tabs[1] and tabs[1].GetBottom and tabs[1]:GetBottom()) or (b:GetTop() - 80)
+  local best, area = nil, 0
+  for _, c in ipairs(kids(b, 3)) do
+    if visible(c) and c.GetWidth and not (c.IsObjectType and c:IsObjectType("Button")) then
+      local w, h = c:GetWidth() or 0, c:GetHeight() or 0
+      if c:GetTop() <= floor + 24 and w * h > area and w > 200 and h > 200 then best, area = c, w * h end
+    end
+  end
+  return best
+end
+-- the look of one of the spellbook's tabs on ours: every texture but its icon, same file or atlas, size and place
+local function copyTabLook(src, dst)
+  if not (src and src.GetRegions) then return false end
+  dst:SetSize(src:GetWidth() or 36, src:GetHeight() or 36)
+  local icon
+  for _, c in ipairs({ rawget(src, "Icon"), rawget(src, "icon"), src.GetNormalTexture and src:GetNormalTexture() or nil }) do if type(c) == "table" then icon = c; break end end
+  local copied = 0
+  for _, r in ipairs({ src:GetRegions() }) do
+    if r ~= icon and r.IsObjectType and r:IsObjectType("Texture") and r:IsShown() then
+      local layer, sub = r:GetDrawLayer()
+      local t = dst:CreateTexture(nil, layer or "OVERLAY", nil, sub)
+      local atlas = r.GetAtlas and r:GetAtlas()
+      if atlas then t:SetAtlas(atlas) else local tex = r:GetTexture(); if tex then t:SetTexture(tex); t:SetTexCoord(r:GetTexCoord()) end end
+      t:SetSize(r:GetWidth() or 0, r:GetHeight() or 0)
+      local cx, cy = (r:GetLeft() or 0) + (r:GetWidth() or 0) / 2 - ((src:GetLeft() or 0) + (src:GetWidth() or 0) / 2), (r:GetTop() or 0) - (r:GetHeight() or 0) / 2 - ((src:GetTop() or 0) - (src:GetHeight() or 0) / 2)
+      t:SetPoint("CENTER", dst, "CENTER", cx, cy)
+      if r.GetBlendMode then t:SetBlendMode(r:GetBlendMode()) end
+      copied = copied + 1
+    end
+  end
+  -- the icon, inset as theirs is
+  local ic = rawget(dst, "icon") or dst:CreateTexture(nil, "ARTWORK")
+  ic:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark"); ic:ClearAllPoints()
+  if icon and (icon:GetWidth() or 0) > 0 then ic:SetSize(icon:GetWidth(), icon:GetHeight()); ic:SetPoint("CENTER") else ic:SetPoint("TOPLEFT", 3, -3); ic:SetPoint("BOTTOMRIGHT", -3, 3) end
+  dst.icon = ic
+  return copied > 0
 end
 local function setTab(on)
   tabOn = on and true or false
   if tab and tab.SetChecked then tab:SetChecked(tabOn) end
+  if tab and tab.glow then if tabOn then tab.glow:Show() else tab.glow:Hide() end end
   if not page then return end
   if tabOn then data = lists(); page:Show(); views.book.offset = 0; fillView(views.book) else page:Hide() end
 end
-local hookedTabs = {}
+local hookedTabs, tabStyled = {}, false
+local function placePage(b, tabs)
+  page:ClearAllPoints()
+  local area = contentArea(b, tabs)
+  local icons = rawget(_G, "SpellBookSpellIconsFrame")
+  if area then page:SetPoint("TOPLEFT", area, "TOPLEFT", 6, -6); page:SetPoint("BOTTOMRIGHT", area, "BOTTOMRIGHT", -6, 6)
+  elseif icons then page:SetPoint("TOPLEFT", icons, "TOPLEFT", 0, 0); page:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -14, 14)
+  else page:SetPoint("TOPLEFT", b, "TOPLEFT", 16, -86); page:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -16, 16) end
+  -- the spellbook's own parchment, when its page area has one
+  if area and area.GetRegions and not page.bgCopied then
+    local big, size = nil, 0
+    for _, r in ipairs({ area:GetRegions() }) do
+      if r.IsObjectType and r:IsObjectType("Texture") and r:IsShown() then local a2 = (r:GetWidth() or 0) * (r:GetHeight() or 0); if a2 > size then big, size = r, a2 end end
+    end
+    if big then
+      local atlas = big.GetAtlas and big:GetAtlas()
+      if atlas then page.bg:SetAtlas(atlas); page.bgCopied = true
+      elseif big:GetTexture() then page.bg:SetTexture(big:GetTexture()); page.bg:SetTexCoord(big:GetTexCoord()); page.bgCopied = true end
+    end
+  end
+end
 local function buildTab()
   local b = book(); if not b then return false end
-  local tabs = skillTabs()
+  local tabs, how = skillTabs(b)
   if not tab then
-    local ok, t = pcall(CreateFrame, "CheckButton", "LevelingLedgerTrainingTab", b, "SpellBookSkillLineTabTemplate")
-    if not ok or not t then t = CreateFrame("CheckButton", "LevelingLedgerTrainingTab", b) end
+    local t
+    if how == "classic" then local ok, x = pcall(CreateFrame, "CheckButton", "LevelingLedgerTrainingTab", b, "SpellBookSkillLineTabTemplate"); if ok then t = x end end
+    if not t then t = CreateFrame("CheckButton", "LevelingLedgerTrainingTab", b) end
     tab = t
-    if not (tab.GetNormalTexture and tab:GetNormalTexture()) then
-      tab:SetSize(32, 32)
-      tab:SetCheckedTexture("Interface\\Buttons\\CheckButtonHilight")
-      tab:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    if how == "classic" and tab.GetNormalTexture and tab:GetNormalTexture() then
+      tab:SetNormalTexture("Interface\\Icons\\INV_Misc_QuestionMark"); tabStyled = true
+    else
+      tab:SetSize(36, 36)
+      local ic = tab:CreateTexture(nil, "ARTWORK"); ic:SetAllPoints(); ic:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark"); tab.icon = ic
     end
-    tab:SetNormalTexture("Interface\\Icons\\INV_Misc_QuestionMark")
+    -- chosen: a gold glow like the spellbook's chosen tab; hover: the usual square highlight
+    tab.glow = tab:CreateTexture(nil, "OVERLAY")
+    tab.glow:SetTexture("Interface\\Buttons\\CheckButtonHilight"); tab.glow:SetBlendMode("ADD"); tab.glow:SetAllPoints(); tab.glow:Hide()
+    tab:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
     tab.count = tab:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
-    tab.count:SetPoint("BOTTOMRIGHT", -2, 2)
+    tab.count:SetPoint("BOTTOMRIGHT", -3, 3)
     tab:SetScript("OnClick", function() setTab(not tabOn) end)
     tab:SetScript("OnEnter", function(self)
       if not GameTooltip then return end
@@ -298,34 +391,30 @@ local function buildTab()
       GameTooltip:Show()
     end)
     tab:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-    -- the page: parchment over the spell pages
+    -- the page: parchment over the spellbook's page area
     page = CreateFrame("Frame", "LevelingLedgerTrainingPage", b)
     page:SetFrameLevel((b:GetFrameLevel() or 1) + 20)
     page:EnableMouse(true)
-    local icons = rawget(_G, "SpellBookSpellIconsFrame")
-    if icons then page:SetPoint("TOPLEFT", icons, "TOPLEFT", 0, 0); page:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -14, 14)
-    else page:SetPoint("TOPLEFT", b, "TOPLEFT", 16, -76); page:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -16, 16) end
-    local bg = page:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    if not (bg.SetAtlas and pcall(bg.SetAtlas, bg, "QuestBG-Parchment") and bg:GetAtlas()) then
-      bg:SetTexture("Interface\\QuestFrame\\QuestBG"); if not bg:GetTexture() then bg:SetColorTexture(0.84, 0.76, 0.6, 1) end
+    page.bg = page:CreateTexture(nil, "BACKGROUND")
+    page.bg:SetAllPoints()
+    if not (page.bg.SetAtlas and pcall(page.bg.SetAtlas, page.bg, "QuestBG-Parchment") and page.bg:GetAtlas()) then
+      page.bg:SetTexture("Interface\\QuestFrame\\QuestBG"); if not page.bg:GetTexture() then page.bg:SetColorTexture(0.84, 0.76, 0.6, 1) end
     end
-    -- the page may not have its size yet: the spellbook's usual page area otherwise
-    local pw, ph = page:GetWidth() or 0, page:GetHeight() or 0
-    if pw < 200 then pw = 320 end
-    if ph < 200 then ph = 440 end
-    local w, rowsN = math.floor(pw - 28), math.max(10, math.floor((ph - 84) / ROW_H))
-    buildView("book", page, "book", rowsN, w)
+    buildView("book", page, "book", 30, 320)
     page:Hide()
-    page:SetScript("OnSizeChanged", function() end)
   end
-  -- after the spellbook's last tab, the way they run (down the side or along the top)
+  -- dressed like the spellbook's own tabs once they're found (WoW may lay them out a moment after the book shows)
+  if not tabStyled and how == "found" and tabs[#tabs] then tabStyled = copyTabLook(tabs[#tabs], tab) end
+  placePage(b, tabs)
+  -- after the spellbook's last tab, the way they run (along the top in WoW Forever, down the side in classic)
   tab:ClearAllPoints()
   local last, prev = tabs[#tabs], tabs[#tabs - 1]
   if last then
-    local horizontal = false
-    if prev and last.GetLeft and prev.GetLeft and last:GetLeft() and prev:GetLeft() then horizontal = math.abs(last:GetLeft() - prev:GetLeft()) > math.abs((last:GetTop() or 0) - (prev:GetTop() or 0)) end
-    if horizontal then tab:SetPoint("LEFT", last, "RIGHT", 8, 0) else tab:SetPoint("TOP", last, "BOTTOM", 0, -17) end
+    local horizontal = how == "found"
+    if not horizontal and prev and last.GetLeft and prev.GetLeft and last:GetLeft() and prev:GetLeft() then horizontal = math.abs(last:GetLeft() - prev:GetLeft()) > math.abs((last:GetTop() or 0) - (prev:GetTop() or 0)) end
+    local gap = 8
+    if prev and last.GetLeft and prev.GetRight and last:GetLeft() and prev:GetRight() then gap = math.max(2, math.floor(last:GetLeft() - prev:GetRight() + 0.5)) end
+    if horizontal then tab:SetPoint("LEFT", last, "RIGHT", gap, 0) else tab:SetPoint("TOP", last, "BOTTOM", 0, -17) end
   else
     tab:SetPoint("TOPLEFT", b, "TOPRIGHT", -2, -60)
   end
@@ -340,9 +429,14 @@ updateBadges = function()
 end
 local function onBookShow()
   data = lists()
-  if not buildTab() then return end
-  setTab(tabOn) -- reopen on our tab if it was the one chosen
-  updateBadges()
+  local function go()
+    if not buildTab() then return end
+    setTab(tabOn) -- reopen on our tab if it was the one chosen
+    updateBadges()
+  end
+  go()
+  -- WoW lays the spellbook out after it shows: look again a moment later, once its tabs have their places
+  if C_Timer and C_Timer.After then C_Timer.After(0.05, function() if ns.safe then ns.safe(go) else pcall(go) end end) end
 end
 local hookedBook = false
 local function hookBook()
