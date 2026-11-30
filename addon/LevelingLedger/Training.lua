@@ -265,7 +265,16 @@ end
 -- them, built from the same template, placed after the last one in the direction they run. Its page covers the
 -- spellbook's spell pages with parchment while it's chosen; any other tab, or closing the book, puts the spells back.
 local tab, page, tabOn = nil, nil, false
-local function book() return rawget(_G, "SpellBookFrame") or rawget(_G, "PlayerSpellsFrame") end
+-- the spellbook: WoW Forever's is the modern one, PlayerSpellsFrame.SpellBookFrame (beside the talents in one window);
+-- classic's is SpellBookFrame
+local function book()
+  local psf = rawget(_G, "PlayerSpellsFrame")
+  local sbf = psf and type(psf) == "table" and rawget(psf, "SpellBookFrame")
+  if type(sbf) == "table" then return sbf end
+  return rawget(_G, "SpellBookFrame") or psf
+end
+-- the modern spellbook's category tabs (its CategoryTabSystem) and page (PagedSpellsFrame)
+local function tabSystem(b) local ts = rawget(b, "CategoryTabSystem"); return type(ts) == "table" and ts or nil end
 -- positions on screen (frames can have their own scale), so sizes compare whatever the UI scale or resolution
 local function sc(f) return (f.GetEffectiveScale and f:GetEffectiveScale()) or 1 end
 local function box(f)
@@ -315,6 +324,14 @@ local function skillTabs(b)
   local list = {}
   for i = 1, 12 do local t = rawget(_G, "SpellBookSkillLineTab" .. i); if t and t.IsShown and t:IsShown() then list[#list + 1] = t end end
   if #list > 0 or not visible(b) then return list, "classic" end
+  local ts = tabSystem(b)
+  if ts then
+    local src = rawget(ts, "tabs")
+    if type(src) ~= "table" then src = { ts:GetChildren() } end
+    for _, t in ipairs(src) do if type(t) == "table" and t ~= tab and visible(t) and t.IsObjectType and t:IsObjectType("Button") then list[#list + 1] = t end end
+    table.sort(list, function(x, y) return box(x).l < box(y).l end)
+    if #list > 0 then return list, "tabsystem" end
+  end
   local found = tabCandidates(b)
   -- the row: the top row of at least two square buttons the same size, side by side
   local best = {}
@@ -333,6 +350,8 @@ end
 -- the spellbook's page area: the window's biggest panel under the tabs
 local function contentArea(b, tabs)
   if not visible(b) then return nil end
+  local paged = rawget(b, "PagedSpellsFrame")
+  if type(paged) == "table" and visible(paged) then return paged end
   local root = rootOf(b)
   local R = box(root)
   local floor = tabs[1] and box(tabs[1]) and box(tabs[1]).b or (R.t - R.h * 0.12)
@@ -374,6 +393,18 @@ local function copyTabLook(src, dst)
   dst:SetSize(src:GetWidth() or 36, src:GetHeight() or 36)
   local icon
   for _, c in ipairs({ rawget(src, "Icon"), rawget(src, "icon"), src.GetNormalTexture and src:GetNormalTexture() or nil }) do if type(c) == "table" then icon = c; break end end
+  -- else the icon is the texture that's a spell icon (a file id or an Interface\Icons path, no atlas)
+  if not icon then
+    for _, r in ipairs({ src:GetRegions() }) do
+      if r.IsObjectType and r:IsObjectType("Texture") and not (r.GetAtlas and r:GetAtlas()) then
+        local tex = r:GetTexture()
+        if type(tex) == "number" or (type(tex) == "string" and tex:lower():find("icons", 1, true)) then icon = r; break end
+      end
+    end
+  end
+  local function offset(r)
+    return (r:GetLeft() or 0) + (r:GetWidth() or 0) / 2 - ((src:GetLeft() or 0) + (src:GetWidth() or 0) / 2), (r:GetTop() or 0) - (r:GetHeight() or 0) / 2 - ((src:GetTop() or 0) - (src:GetHeight() or 0) / 2)
+  end
   local copied = 0
   for _, r in ipairs({ src:GetRegions() }) do
     if r ~= icon and r.IsObjectType and r:IsObjectType("Texture") and r:IsShown() then
@@ -382,7 +413,7 @@ local function copyTabLook(src, dst)
       local atlas = r.GetAtlas and r:GetAtlas()
       if atlas then t:SetAtlas(atlas) else local tex = r:GetTexture(); if tex then t:SetTexture(tex); t:SetTexCoord(r:GetTexCoord()) end end
       t:SetSize(r:GetWidth() or 0, r:GetHeight() or 0)
-      local cx, cy = (r:GetLeft() or 0) + (r:GetWidth() or 0) / 2 - ((src:GetLeft() or 0) + (src:GetWidth() or 0) / 2), (r:GetTop() or 0) - (r:GetHeight() or 0) / 2 - ((src:GetTop() or 0) - (src:GetHeight() or 0) / 2)
+      local cx, cy = offset(r)
       t:SetPoint("CENTER", dst, "CENTER", cx, cy)
       if r.GetBlendMode then t:SetBlendMode(r:GetBlendMode()) end
       copied = copied + 1
@@ -391,7 +422,11 @@ local function copyTabLook(src, dst)
   -- the icon, inset as theirs is
   local ic = rawget(dst, "icon") or dst:CreateTexture(nil, "ARTWORK")
   ic:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark"); ic:ClearAllPoints()
-  if icon and (icon:GetWidth() or 0) > 0 then ic:SetSize(icon:GetWidth(), icon:GetHeight()); ic:SetPoint("CENTER") else ic:SetPoint("TOPLEFT", 3, -3); ic:SetPoint("BOTTOMRIGHT", -3, 3) end
+  if icon and (icon:GetWidth() or 0) > 0 then
+    ic:SetSize(icon:GetWidth(), icon:GetHeight()); ic:SetPoint("CENTER", dst, "CENTER", offset(icon))
+    if icon.GetTexCoord then ic:SetTexCoord(icon:GetTexCoord()) end
+    if icon.GetDrawLayer then local l, sl = icon:GetDrawLayer(); if l then ic:SetDrawLayer(l, sl) end end
+  else ic:SetPoint("TOPLEFT", 3, -3); ic:SetPoint("BOTTOMRIGHT", -3, 3) end
   dst.icon = ic
   return copied > 0
 end
@@ -413,7 +448,9 @@ local function placePage(b, tabs)
   -- the spellbook's own parchment, when its page area has one
   if area and area.GetRegions and not page.bgCopied then
     local big, size = nil, 0
-    for _, r in ipairs({ area:GetRegions() }) do
+    local regs = { area:GetRegions() }
+    if area ~= b and b.GetRegions then for _, r in ipairs({ b:GetRegions() }) do regs[#regs + 1] = r end end
+    for _, r in ipairs(regs) do
       if r.IsObjectType and r:IsObjectType("Texture") and r:IsShown() then local a2 = (r:GetWidth() or 0) * (r:GetHeight() or 0); if a2 > size then big, size = r, a2 end end
     end
     if big then
@@ -465,13 +502,13 @@ local function buildTab()
     page:Hide()
   end
   -- dressed like the spellbook's own tabs once they're found (WoW may lay them out a moment after the book shows)
-  if not tabStyled and how == "found" and tabs[#tabs] then tabStyled = copyTabLook(tabs[#tabs], tab) end
+  if not tabStyled and how ~= "classic" and tabs[#tabs] then tabStyled = copyTabLook(tabs[#tabs], tab) end
   placePage(b, tabs)
   -- after the spellbook's last tab, the way they run (along the top in WoW Forever, down the side in classic)
   tab:ClearAllPoints()
   local last, prev = tabs[#tabs], tabs[#tabs - 1]
   if last then
-    local horizontal = how == "found"
+    local horizontal = how ~= "classic"
     if not horizontal and prev and last.GetLeft and prev.GetLeft and last:GetLeft() and prev:GetLeft() then horizontal = math.abs(last:GetLeft() - prev:GetLeft()) > math.abs((last:GetTop() or 0) - (prev:GetTop() or 0)) end
     local gap = 8
     if prev and last.GetLeft and prev.GetRight and last:GetLeft() and prev:GetRight() then gap = math.max(2, math.floor(last:GetLeft() - prev:GetRight() + 0.5)) end

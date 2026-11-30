@@ -444,6 +444,22 @@ for i = 1, 4 do FTABS[i].geo = { 130 + (i - 1) * 25, 873, 22, 22 } end
 PARCH.geo = { 105, 840, 320, 410 }''')
 L.execute('SpellBookFrame.hooks.OnShow(SpellBookFrame)')
 print('Forever spellbook, small UI scale: after the 4th tab', L.eval('LevelingLedgerTrainingTab.point[2] == FTABS[4]'), '| page on the parchment', L.eval('LevelingLedgerTrainingPage.point[2] == PARCH'), '| errors', L.eval('#(LevelingLedgerDB.errors or {})'))
+# WoW Forever's real spellbook (from /ledger train debug in game): PlayerSpellsFrame 369x461 holds SpellBookFrame, whose
+# CategoryTabSystem has four 28x20 tabs at +45, +74, +102, +131 and 26 down; the spells are in PagedSpellsFrame
+L.execute('''PlayerSpellsFrame = CreateFrame("Frame", nil, UIParent); PlayerSpellsFrame.geo = { 100, 900, 369, 461 }
+PlayerSpellsFrame.SpellBookFrame = SpellBookFrame; SpellBookFrame.geo = { 100, 900, 369, 461 }
+local ts = CreateFrame("Frame", nil, SpellBookFrame); ts.geo = { 140, 874, 120, 20 }; SpellBookFrame.CategoryTabSystem = ts
+TS_TABS = {}
+for i, x in ipairs({ 45, 74, 102, 131 }) do local t = CreateFrame("Button", nil, ts); t.geo = { 100 + x, 874, 28, 20 }
+  t.regions = { { IsObjectType = function(_, k) return k == "Texture" end, IsShown = function() return true end, GetAtlas = function() return nil end,
+    GetTexture = function() return 136096 end, GetWidth = function() return 26 end, GetHeight = function() return 26 end, GetLeft = function() return t.geo[1] + 1 end,
+    GetTop = function() return t.geo[2] + 3 end, GetTexCoord = function() return 0.08, 0.92, 0.08, 0.92 end, GetDrawLayer = function() return "ARTWORK", 0 end } }
+  TS_TABS[i] = t end
+ts.tabs = TS_TABS
+SpellBookFrame.PagedSpellsFrame = CreateFrame("Frame", nil, SpellBookFrame); SpellBookFrame.PagedSpellsFrame.geo = { 115, 830, 340, 400 }''')
+L.execute('SpellBookFrame.hooks.OnShow(SpellBookFrame)')
+print('Forever PlayerSpellsFrame: after the 4th category tab', L.eval('LevelingLedgerTrainingTab.point[1] == "LEFT" and LevelingLedgerTrainingTab.point[2] == TS_TABS[4]'), 'gap', L.eval('LevelingLedgerTrainingTab.point[4]'),
+      '| page on PagedSpellsFrame', L.eval('LevelingLedgerTrainingPage.point[2] == SpellBookFrame.PagedSpellsFrame'), '| errors', L.eval('#(LevelingLedgerDB.errors or {})'))
 slash_('train debug')
 # folding, shift-click linking, ignore and take back (on the spellbook page)
 _hdr = L.eval('function() for _, fr in ipairs(FRAMES) do if type(fr.name) == "table" and fr.shown and type(fr.item) == "table" and fr.item.head and fr.item.head.key == "now" then return fr end end end')()
