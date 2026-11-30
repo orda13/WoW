@@ -44,6 +44,23 @@ function mergeInventories(store, data, file) {
   const cur = store.get("shared/inventories") || { chars: {} };
   const chars = { ...cur.chars };
   let changed = false;
+  // auction sales from each character's mail (the add-on's chars[...].sales: sold with the invoice, expired), for every
+  // character of this person, merged across devices by each letter's key: shared/sales { list: [{ c, k, n, q, p, cut, dep, at }] }
+  {
+    const prev = store.get("shared/sales") || {}; const list = (prev.list || []).slice(); const seen = new Set(list.map((e) => e.key));
+    let added = 0;
+    for (const [key, c] of Object.entries(data.chars)) {
+      if (!c || !c.sales || typeof c.sales !== "object") continue;
+      const who = c.surname ? `${c.name} ${c.surname}` : String(c.name || key).split("-")[0];
+      for (const e of arr(c.sales)) {
+        if (!e || !e.key || (e.k !== "s" && e.k !== "x")) continue;
+        const k = `${who}|${e.key}`; if (seen.has(k)) continue;
+        list.push({ c: String(who).slice(0, 60), k: e.k, n: String(e.n || "").slice(0, 80), q: Number(e.q) || 1, p: Number(e.p) || 0, cut: Number(e.cut) || 0, dep: Number(e.dep) || 0, at: (Number(e.at) || 0) * 1000, key: k.slice(0, 200) });
+        seen.add(k); added++;
+      }
+    }
+    if (added) { list.sort((a, b) => a.at - b.at); store.set("shared/sales", { list: list.slice(-5000), updatedAt: Date.now() }); }
+  }
   // first names that have a full-name row (add-on 1.0.46+): an entry under that first name alone isn't added
   const fullFirsts = new Set([...Object.values(chars).filter(isFull).map((x) => nameOf(x).split(/\s+/)[0].toLowerCase()),
     ...Object.values(data.chars).filter((c) => c && c.surname && c.name).map((c) => String(c.name).trim().toLowerCase())]);
@@ -75,6 +92,7 @@ function mergeInventories(store, data, file) {
   const t = tidy(chars);
   if (t.changed) changed = true;
   if (changed) store.set("shared/inventories", { chars: t.chars, updatedAt: Date.now() });
+  if (changed) recordWealth(store, t.chars);
   // auction prices (whole account): the newest price seen per item wins, across every account and device
   if (data.ah && typeof data.ah === "object") {
     const cur = store.get("shared/ahprices") || {}; const items = { ...(cur.items || {}) }; let n = 0;
@@ -92,11 +110,13 @@ function mergeInventories(store, data, file) {
     if (n) store.set("shared/ahprices", { items, updatedAt: Date.now() });
   }
   // random-suffix gear: prices by item and suffix go into the price history ("15212:1018"); what each item is (type,
-  // slot, required level, vendor price) and each suffix's name into shared/ahmeta, pooled like the prices
-  if (data.ahs && typeof data.ahs === "object") {
-    const meta = store.get("shared/ahmeta") || {}; const items = { ...(meta.items || {}) }, suffixes = { ...(meta.suffixes || {}) };
+  // slot, item and required level, vendor price), its stats, and each suffix's name into shared/ahmeta, pooled like the
+  // prices: green gear, the upgrade finder and disenchant values use them
+  if ((data.ahs && typeof data.ahs === "object") || (data.ahinfo && typeof data.ahinfo === "object")) {
+    const meta = store.get("shared/ahmeta") || {};
+    const items = { ...(meta.items || {}) }, suffixes = { ...(meta.suffixes || {}) }, stats = { ...(meta.stats || {}) };
     let changed2 = false;
-    for (const [key, v] of Object.entries(data.ahs)) {
+    for (const [key, v] of Object.entries(data.ahs || {})) {
       const m = /^(\d{1,9}):(-?\d{1,6})$/.exec(key);
       if (!m || !v || !(v.p > 0)) continue;
       history.record(key, v.p, v.n, (v.at || 0) * 1000);
@@ -105,10 +125,15 @@ function mergeInventories(store, data, file) {
     }
     for (const [id, it] of Object.entries(data.ahinfo || {})) {
       if (!/^\d{1,9}$/.test(id) || !it || typeof it !== "object") continue;
-      const row = { n: String(it.n || "").slice(0, 80), q: Number(it.q) || 0, rl: Number(it.rl) || 0, k: String(it.k || "").slice(0, 30), t: String(it.t || "").slice(0, 40), loc: String(it.loc || "").slice(0, 30), sell: Number(it.sell) || 0 };
+      const row = { n: String(it.n || "").slice(0, 80), q: Number(it.q) || 0, il: Number(it.il) || 0, rl: Number(it.rl) || 0, k: String(it.k || "").slice(0, 30), t: String(it.t || "").slice(0, 40), loc: String(it.loc || "").slice(0, 30), sell: Number(it.sell) || 0 };
       if (JSON.stringify(items[id]) !== JSON.stringify(row)) { items[id] = row; changed2 = true; }
     }
-    if (changed2) store.set("shared/ahmeta", { items, suffixes, updatedAt: Date.now() });
+    for (const [key, st] of Object.entries(data.ahstats || {})) {
+      if (!/^\d{1,9}(:-?\d{1,6})?$/.test(key) || !st || typeof st !== "object") continue;
+      const row = Object.fromEntries(Object.entries(st).filter(([k, v]) => /^[A-Z0-9_]{1,40}$/.test(k) && Number.isFinite(Number(v))).slice(0, 16).map(([k, v]) => [k, Number(v)]));
+      if (Object.keys(row).length && JSON.stringify(stats[key]) !== JSON.stringify(row)) { stats[key] = row; changed2 = true; }
+    }
+    if (changed2) store.set("shared/ahmeta", { items, suffixes, stats, updatedAt: Date.now() });
   }
   // item names and qualities the add-on has seen
   if (data.items) {
@@ -120,4 +145,22 @@ function mergeInventories(store, data, file) {
   return changed;
 }
 
-module.exports = { mergeInventories, tidyInventories, accountOf };
+// Gold over time (shared/wealth, per person): each day, each character's gold and what its bags and bank would fetch
+// at the auction house's newest prices. { days: { [day]: { [character]: [gold, worth] } } }, a year kept.
+function recordWealth(store, chars) {
+  const prices = (store.get("shared/ahprices") || {}).items || {};
+  const day = String(history.dayOf(Date.now()));
+  const doc = store.get("shared/wealth") || {}; const days = { ...(doc.days || {}) };
+  const today = { ...(days[day] || {}) };
+  for (const c of Object.values(chars || {})) {
+    if (!c || c.money == null) continue;
+    let worth = 0;
+    for (const src of [c.bags || {}, c.bank || {}]) for (const [id, q] of Object.entries(src)) { const pr = prices[id]; if (pr && pr.p > 0) worth += pr.p * (Number(q) || 0); }
+    today[c.name || c.key || "?"] = [Math.round(Number(c.money) || 0), Math.round(worth)];
+  }
+  days[day] = today;
+  const keep = Object.keys(days).map(Number).sort((a, b) => b - a).slice(0, 365);
+  store.set("shared/wealth", { days: Object.fromEntries(keep.map((d) => [d, days[d]])), updatedAt: Date.now() });
+}
+
+module.exports = { mergeInventories, tidyInventories, accountOf, recordWealth };

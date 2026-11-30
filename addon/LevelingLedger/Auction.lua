@@ -26,9 +26,37 @@ end
 local function itemInfo(id)
   local get = (C_Item and C_Item.GetItemInfo) or GetItemInfo
   if not get then return nil end
-  local ok, name, _, q, _, rl, kind, sub, _, loc, _, sell, classID = pcall(get, id)
+  local ok, name, _, q, il, rl, kind, sub, _, loc, _, sell, classID = pcall(get, id)
   if not ok or not name then return nil end
-  return { n = name, q = q, rl = rl, k = kind, t = sub, loc = loc, sell = sell, c = classID }
+  return { n = name, q = q, il = il, rl = rl, k = kind, t = sub, loc = loc, sell = sell, c = classID }
+end
+-- what an item is, kept once per item (LevelingLedgerDB.ahinfo), for green or better armor and weapons: the page's
+-- upgrade finder, green gear and disenchant values use it
+local function keepInfo(id)
+  local db = ns.db and ns.db(); if not db or not id then return nil end
+  db.ahinfo = db.ahinfo or {}
+  local have = db.ahinfo[id]
+  if have and have.il then return have end
+  local info = itemInfo(id)
+  if not info or (info.c ~= 2 and info.c ~= 4) or (info.q or 0) < 2 then return have end
+  db.ahinfo[id] = { n = info.n, q = info.q, il = info.il, rl = info.rl, k = info.k, t = info.t, loc = info.loc, sell = info.sell }
+  return db.ahinfo[id]
+end
+-- an item's stats (+5 Agility, armor), by item or item and suffix (LevelingLedgerDB.ahstats["id"] / ["id:suffix"])
+local function keepStats(key, link)
+  local db = ns.db and ns.db(); if not db or not link then return end
+  db.ahstats = db.ahstats or {}
+  if db.ahstats[key] then return end
+  local get = (C_Item and C_Item.GetItemStats) or rawget(_G, "GetItemStats")
+  if not get then return end
+  local ok, st = pcall(get, link)
+  if not ok or type(st) ~= "table" then return end
+  local out, any = {}, false
+  for k, v in pairs(st) do
+    local short = tostring(k):gsub("^ITEM_MOD_", ""):gsub("_SHORT$", ""):gsub("_NAME$", "")
+    if tonumber(v) and tonumber(v) ~= 0 then out[short] = tonumber(v); any = true end
+  end
+  if any then db.ahstats[key] = out end
 end
 local function noteSuffix(link, each, n)
   local id, suf, full = suffixOf(link)
@@ -37,9 +65,8 @@ local function noteSuffix(link, each, n)
   local key = id .. ":" .. suf
   local s = seenS[key]
   if not s then
-    local db = ns.db and ns.db()
-    local info = db and db.ahinfo and db.ahinfo[id]
-    if not info then info = itemInfo(id); if info and db then db.ahinfo = db.ahinfo or {}; db.ahinfo[id] = { n = info.n, q = info.q, rl = info.rl, k = info.k, t = info.t, loc = info.loc, sell = info.sell } end end
+    local info = keepInfo(id)
+    keepStats(key, link)
     -- the suffix's name: the listing's name past the item's own ("of the Monkey"), else from its last " of "
     local nm
     if full and info and info.n and full:sub(1, #info.n) == info.n then nm = full:sub(#info.n + 2) end
@@ -128,6 +155,8 @@ function ns.addPriceLine(tt, id)
   elseif GetItemCount then local ok, c = pcall(GetItemCount, id, true, false, true); if ok then have = tonumber(c) or 0 end end
   tt:AddLine(" ")
   tt:AddDoubleLine("|cffd9aa5aAuction house|r" .. ((pr.n or 0) > 0 and (" |cff9d9d9d(" .. pr.n .. " listed, " .. ago(pr.at) .. ")|r") or (" |cff9d9d9d(" .. ago(pr.at) .. ")|r")), right, 1, 1, 1, 1, 1, 1)
+  local want = tonumber(targets()[id])
+  if want then tt:AddDoubleLine("  Your target " .. (ns.coins and ns.coins(want) or want), pr.p <= want and "|cff40ff40under it now|r" or "|cff9d9d9dnot yet|r", 0.8, 0.8, 0.8, 1, 1, 1) end
   if have > 1 then
     local after = math.floor(pr.p * have * 0.95)
     tt:AddDoubleLine("  Your " .. have, (ns.coins and ns.coins(pr.p * have) or (pr.p * have)) .. " |cff9d9d9d(" .. (ns.coins and ns.coins(after) or after) .. " after the cut)|r", 0.8, 0.8, 0.8, 1, 1, 1)
@@ -140,8 +169,28 @@ function ns.addPriceLine(tt, id)
   return true
 end
 
+-- your target prices, set on the Leveling Ledger page (Shared.lua targets = { [itemID] = copper each })
+local function targets() local sh = rawget(_G, "LevelingLedgerShared"); return type(sh) == "table" and type(sh.targets) == "table" and sh.targets or {} end
+local alerted = {}
+local function alertTargets()
+  local t, hits = targets(), {}
+  for id, s in pairs(seen) do
+    local want = tonumber(t[id])
+    if want and s.p <= want and not (alerted[id] and alerted[id] <= s.p) then alerted[id] = s.p; hits[#hits + 1] = { id = id, p = s.p, want = want, n = s.n } end
+  end
+  if #hits == 0 then return end
+  table.sort(hits, function(a, b) return (a.want - a.p) / a.want > (b.want - b.p) / b.want end)
+  print("|cffd9aa5aLeveling Ledger|r: |cff40ff40under your target price|r:")
+  local get = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  for i, h in ipairs(hits) do
+    if i > 8 then print("  ...and " .. (#hits - 8) .. " more (the Market section on the page lists them)") break end
+    local ok, name, link = pcall(get, h.id)
+    print("  " .. ((ok and (link or name)) or ("item " .. h.id)) .. ": " .. (ns.coins and ns.coins(h.p) or h.p) .. " (target " .. (ns.coins and ns.coins(h.want) or h.want) .. ", " .. (h.n or 0) .. " listed)")
+  end
+end
 local function flush()
   local db = ns.db and ns.db(); if not db or not next(seen) then return end
+  pcall(alertTargets)
   db.ah = db.ah or {}
   local t, count = now(), 0
   for id, s in pairs(seen) do db.ah[id] = { p = math.floor(s.p), n = s.n, at = t, l = ladder(s.t) } end
@@ -175,7 +224,11 @@ local function classicList()
       local count, buyout, itemID, quality = r[4], r[11], r[18], r[5]
       if buyout and buyout > 0 and (count or 0) > 0 then
         note(itemID, buyout / count, count)
-        if (quality or 0) >= 2 and GetAuctionItemLink then noteSuffix(call(GetAuctionItemLink, "list", i), buyout / count, count) end
+        if (quality or 0) >= 2 and GetAuctionItemLink then
+        local link = call(GetAuctionItemLink, "list", i)
+        noteSuffix(link, buyout / count, count)
+        if link and not suffixOf(link) and keepInfo(itemID) then keepStats(tostring(itemID), link) end
+      end
       end
     end
   end
@@ -230,7 +283,13 @@ local function readAll(n, first, get)
     local stop = math.min(last, i + CHUNK - 1)
     for k = i, stop do
       local id, buyout, count, link = get(k)
-      if id and buyout and buyout > 0 and (count or 0) > 0 then note(id, buyout / count, count); if link then noteSuffix(link, buyout / count, count) end end
+      if id and buyout and buyout > 0 and (count or 0) > 0 then
+        note(id, buyout / count, count)
+        if link then
+          noteSuffix(link, buyout / count, count)
+          if not suffixOf(link) and keepInfo(id) then keepStats(tostring(id), link) end
+        end
+      end
     end
     i = stop + 1
     setStatus("Reading " .. (i - first) .. " / " .. n .. "...")

@@ -250,7 +250,7 @@ TAXI = {}
 function NumTaxiNodes() return #(TAXI.nodes or {}) end
 function TaxiNodeName(i) return TAXI.nodes[i][1] end
 function TaxiNodeGetType(i) return TAXI.nodes[i][2] end''')
-for f in ('LevelingLedger.lua', 'Shared.lua', 'Alts.lua', 'Break.lua', 'QuestLog.lua', 'QuestiePlan.lua', 'Auction.lua', 'RecipeVendors.lua', 'MrRobot.lua', 'Talents.lua', 'CollectionsData.lua', 'Collections.lua', 'EntranceData.lua', 'Entrances.lua', 'FlightData.lua', 'Flights.lua', 'CraftPlan.lua'):   # the order the .toc loads them; all get the same private table
+for f in ('LevelingLedger.lua', 'Shared.lua', 'Alts.lua', 'Break.lua', 'QuestLog.lua', 'QuestiePlan.lua', 'Auction.lua', 'RecipeVendors.lua', 'MrRobot.lua', 'Talents.lua', 'CollectionsData.lua', 'Collections.lua', 'EntranceData.lua', 'Entrances.lua', 'FlightData.lua', 'Flights.lua', 'CraftPlan.lua', 'Sales.lua'):   # the order the .toc loads them; all get the same private table
     src = os.environ.get('LL_SHARED') if f == 'Shared.lua' and os.environ.get('LL_SHARED') else os.path.join(ROOT, 'addon', 'LevelingLedger', f)
     L.execute(open(src).read().replace('local ADDON, ns = ...', 'local ADDON, ns = "LevelingLedger", LL_NS'))
 fire = L.eval('function(e, ...) for _, fr in ipairs(FRAMES) do if fr.ev[e] and fr.fn then fr.fn(fr, e, ...) end end end')
@@ -526,6 +526,18 @@ slash('flights')
 slash('flights pins off'); print('flight pins after off:', L.eval(_fp)()[0]); slash('flights pins on'); print('after on:', L.eval(_fp)()[0])
 slash('books pins off'); print('pins after off:', L.eval('function() local n = 0; for _ in pairs(BOOKPINS) do n = n + 1 end; return n end')()); slash('books pins on')
 # serialize like WoW's SavedVariables writer
+# your sales, from the auction house's mail: a sale with its invoice, an expired auction, and the same letters seen
+# again later (noted once)
+L.execute('''MAIL = { { "Auction House", "Auction successful: Linen Cloth", 1900, 29.5, "seller", "Linen Cloth", 2000, 2000, 60, 100, 20 },
+  { "Auction House", "Auction expired: Fortified Leggings", 0, 28.2 } }
+function GetInboxNumItems() return #MAIL end
+function GetInboxHeaderInfo(i) local m = MAIL[i]; return nil, nil, m[1], m[2], m[3], 0, m[4] end
+function GetInboxInvoiceInfo(i) local m = MAIL[i]; if m[5] then return m[5], m[6], "Buyer", m[7], m[8], m[9], m[10], 0, 0, m[11] end end
+function GetInboxItem(i, a) return "Fortified Leggings", 15212, nil, 1 end''')
+fire('MAIL_SHOW'); L.execute('T = T + 300; MAIL[1][4] = 29.5 - 300 / 86400; MAIL[2][4] = 28.2 - 300 / 86400'); fire('MAIL_INBOX_UPDATE')
+print('sales:', [dict(e) for e in L.eval('LL_NS.char().sales').values()])
+# target prices: a scan with an item under its target says so in chat, and the tooltip shows the target
+L.execute('LevelingLedgerShared.targets = { [2449] = 900 }; LevelingLedgerDB.ahScanAt = 0; AHLIST = { { "Earthroot", 10, 800, 2449 } }; LL_NS.ahScan()'); tick()
 ser = L.eval(r'''
 function(v)
   local function s(x, ind)

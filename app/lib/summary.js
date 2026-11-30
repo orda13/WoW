@@ -78,7 +78,10 @@ function buildSummary(store) {
     for (const [prof, steps] of Object.entries(byProf).slice(0, 14)) if (Array.isArray(steps)) o[prof] = steps.slice(0, 5);
     if (Object.keys(o).length) crafts[String(who).toLowerCase()] = o;
   }
-  return { generated: Math.floor(Date.now() / 1000), chars, items, plans, recipes, talents, secrets, ah, known, crafts };
+  // target prices set on the page's Market section (shared/ahtargets): { id: copper each }, for alerts in game
+  const targets = {};
+  for (const [id, v] of Object.entries((store.get("shared/ahtargets") || {}).items || {}).slice(0, 500)) if (/^\d{1,9}$/.test(id) && v && v.p > 0) targets[id] = Math.round(v.p);
+  return { generated: Math.floor(Date.now() / 1000), chars, items, plans, recipes, talents, secrets, ah, known, crafts, targets };
 }
 
 // ---------- JSON -> Lua, strictly ----------
@@ -146,6 +149,8 @@ function toLua(sum) {
     const usual = int(v[3], 1e10);
     ah.push(`[${id}]={${int(v[0], 1e10)},${int(v[1], 1e7)},${int(v[2], 4e9)}${usual > 0 ? "," + usual : ""}}`);
   }
+  const targets = [];
+  for (const [id, v] of Object.entries((sum && sum.targets) || {}).slice(0, 500)) if (/^\d{1,9}$/.test(id) && int(v, 1e10) > 0) targets.push(`[${id}]=${int(v, 1e10)}`);
   const recipes = [];
   for (const [who, r] of Object.entries((sum && sum.recipes) || {}).slice(0, MAX_CHARS)) {
     if (!r || typeof r !== "object") continue;
@@ -167,7 +172,7 @@ function toLua(sum) {
   }
   return "-- Leveling Ledger: your characters on every device and account (bags, bank, gold).\n" +
     "-- Written automatically by the Leveling Ledger app; changes here are replaced.\n" +
-    `LevelingLedgerShared = {\n generated = ${int(sum && sum.generated, 4e9)},\n chars = {\n${chars.join("\n")}\n },\n items = {${items.join(",")}},\n plans = {\n${plans.join("\n")}\n },\n recipes = {\n${recipes.join("\n")}\n },\n talents = {\n${talents.join("\n")}\n },\n secrets = {\n${secrets.join("\n")}\n },\n ah = {${ah.join(",")}},\n known = {\n${known.join("\n")}\n },\n crafts = {\n${crafts.join("\n")}\n },\n}\n`;
+    `LevelingLedgerShared = {\n generated = ${int(sum && sum.generated, 4e9)},\n chars = {\n${chars.join("\n")}\n },\n items = {${items.join(",")}},\n plans = {\n${plans.join("\n")}\n },\n recipes = {\n${recipes.join("\n")}\n },\n talents = {\n${talents.join("\n")}\n },\n secrets = {\n${secrets.join("\n")}\n },\n ah = {${ah.join(",")}},\n known = {\n${known.join("\n")}\n },\n crafts = {\n${crafts.join("\n")}\n },\n targets = {${targets.join(",")}},\n}\n`;
 }
 
 // Write Shared.lua into an add-on folder, only when it changed (atomic: temp file, then rename)
