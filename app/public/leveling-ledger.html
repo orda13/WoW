@@ -464,6 +464,7 @@ table.gbest tr.on td { font-weight: 700; }
 .pp-coll-head .pp-coll-bar { flex: 1 0 100%; max-width: 420px; }
 .pp-where { margin-left: 4px; font-size: .82rem; }
 .pp-where-box { margin: 4px 0 8px; }
+.pp-profit { margin: 6px 0 10px; } .pp-profit td { vertical-align: top; } .pp-profit-sub { display: block; margin-top: 8px; }
 .rep-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 8px; }
 table.rep { border-collapse: collapse; width: 100%; font-size: .88rem; }
 table.rep th { text-align: left; font-weight: 600; color: var(--muted); padding: 2px 8px 2px 0; }
@@ -1390,7 +1391,7 @@ details.ab-lv[open] .ab-strip { display: none; }
 
   <section class="panel" id="profPlanPanel" data-view="skills">
     <header><h2>Profession guide</h2></header>
-    <p class="hint">The most effective way from your skill to 300, one profession at a time (pick it from the tabs), worked out again every time your skill, recipes or materials change, so you can do things your own way and the guide follows. Crafting: for each point, the recipe with the lowest expected cost: every recipe you know, can train at your skill, can buy from a vendor in a zone near your level, or can buy on the auction house; orange always gives a point, yellow and green less often, so their cost counts for more; what a recipe costs to learn is spread over the points it gives. Materials on any of your characters are free; the rest are priced at the cheapest you've seen: a vendor (with your reputation discount), the auction house, or making them yourself (bolts, powders). Ranks your character level doesn't allow yet end the plan there. Each step shows which materials you already have, which another character holds, and what's left to get and where it's cheapest. Skip leaves a recipe out. Gathering, mining and skinning: the best zone for each part of the way. At 300 a crafting profession's guide turns to collecting the recipes you don't know yet, grouped by how to get them.</p>
+    <p class="hint">The most effective way from your skill to 300, one profession at a time (pick it from the tabs), worked out again every time your skill, recipes or materials change, so you can do things your own way and the guide follows. Crafting: for each point, the recipe with the lowest expected cost: every recipe you know, can train at your skill, can buy from a vendor in a zone near your level, or can buy on the auction house; orange always gives a point, yellow and green less often, so their cost counts for more; what a recipe costs to learn is spread over the points it gives. Materials on any of your characters are free; the rest are priced at the cheapest you've seen: a vendor (with your reputation discount), the auction house, or making them yourself (bolts, powders). Ranks your character level doesn't allow yet end the plan there. Each step shows which materials you already have, which another character holds, and what's left to get and where it's cheapest. Skip leaves a recipe out. Gathering, mining and skinning: the best zone for each part of the way. At 300 a crafting profession's guide turns to what sells best at the auction house for what its materials cost there, and to collecting the recipes you don't know yet, grouped by how to get them.</p>
     <p class="hint" id="ppDiscount"></p>
     <div id="profPlan"><p class="empty">Loading recipes…</p></div>
   </section>
@@ -4135,6 +4136,60 @@ details.ab-lv[open] .ab-strip { display: none; }
     if (by("o") || by("in")) return { g: "container", l: by("o") || by("in") };
     return { g: otherOnly ? "other" : "unknown", l: e.learn[0] };
   }
+  // At 300: what's worth crafting to sell. Each recipe's materials at the auction house's lowest price seen (a
+  // reagent only vendors sell, like thread or vials, at the vendor's price), against what the item it makes sells
+  // for there, less the auction house's 5% cut. Recipes you know first; then ones you don't know yet that would pay.
+  function profitRows(prof, k) {
+    const rows = [];
+    for (const e of RC.data.recipes) {
+      if (e.p !== prof || e.sod || !e.ci || !e.rg || !e.rg.length) continue;
+      const sell = ahPrice(e.ci); if (!sell) continue;
+      let cost = 0, ok = true, oldest = sell.at || 0;
+      for (const [n, q] of e.rg) {
+        const m = MAT.byName && MAT.byName.get(n.toLowerCase()), a = m && ahPrice(m.id);
+        let each = a ? a.p : null;
+        if (a && a.at) oldest = Math.min(oldest || a.at, a.at);
+        if (each == null) { const pr = matPrice(n); const v = pr && [pr, ...(pr.alt || [])].find((o) => o.from === "vendor"); if (v) each = v.p; }
+        if (each == null) { ok = false; break; }
+        cost += each * q;
+      }
+      if (!ok) continue;
+      const qty = e.qty || 1, gross = sell.p * qty, net = Math.floor(gross * 0.95);
+      rows.push({ e, cost, gross, net, profit: net - cost, n: sell.n || 0, at: oldest, known: k.set.has(e.n.toLowerCase()) });
+    }
+    return rows.sort((a, b) => b.profit - a.profit);
+  }
+  function profitTable(rows) {
+    const t = el("table", "rep pp-profit");
+    const hr = el("tr"); for (const h of ["Recipe", "Materials", "Sells for", "Profit", "Listed"]) hr.append(el("th", null, h));
+    t.append(hr);
+    for (const r of rows) {
+      const tr = el("tr");
+      const td0 = el("td"); td0.append(whA("item", r.e.ci, r.e.n, "who"));
+      if (r.e.qty > 1) td0.append(el("span", "muted", ` ×${r.e.qty}`));
+      if (S.inv) { const c = craftable(r.e); if (c.now > 0) td0.append(document.createTextNode(" "), el("span", "pill go", `can make ${c.now}`)); }
+      const td1 = el("td"); td1.append(moneyEl(r.cost));
+      const td2 = el("td"); td2.append(moneyEl(r.gross));
+      const td3 = el("td", r.profit >= 0 ? "rep-up" : "rep-down"); td3.append(document.createTextNode(r.profit >= 0 ? "" : "−"), moneyEl(Math.abs(r.profit)));
+      if (r.cost > 0) td3.append(el("span", "muted", ` ${Math.round(r.profit / r.cost * 100)}%`));
+      const td4 = el("td", "muted", `${r.n ? r.n + " · " : ""}${r.at ? shortDate(r.at) : ""}`);
+      td4.title = "How many of the item were listed at its lowest price, and the oldest price used for this row (the item or a material)";
+      tr.append(td0, td1, td2, td3, td4); t.append(tr);
+    }
+    return t;
+  }
+  function profitSection(prof, k) {
+    const sec = el("div", "pp-buy pp-profit-box");
+    sec.append(el("span", "label", "Most profit at the auction house "), el("span", "muted", "(materials at auction prices, vendor-only ones at the vendor's; after the auction house's 5% cut)"));
+    const rows = profitRows(prof, k);
+    const mine = rows.filter((r) => r.known).slice(0, 10);
+    const could = rows.filter((r) => !r.known && r.profit > 0).slice(0, 5);
+    if (!mine.length && !could.length) { sec.append(el("p", "muted", `No ${prof} item has an auction price with every material priced yet. Scan the auction house with the add-on (/ledger scan) to fill this in.`)); return sec; }
+    if (mine.length) sec.append(profitTable(mine));
+    else sec.append(el("p", "muted", "None of the recipes you know has an item and all its materials priced at the auction house yet."));
+    if (could.length) { sec.append(el("div", "label pp-profit-sub", "Worth getting: recipes you don't know yet")); sec.append(profitTable(could)); }
+    return sec;
+  }
   function collectGuide(prof, k) {
     const sec = el("div", "pp-prof craft pp-coll");
     const all = RC.data.recipes.filter((e) => e.p === prof && !e.sod);
@@ -4146,6 +4201,7 @@ details.ab-lv[open] .ab-strip { display: none; }
     head.append(el("b", null, `${prof} is at ${k.skill}: collecting recipes`), el("span", "num muted", ` · ${have} of ${list.length} known (${Math.round(have / Math.max(1, list.length) * 100)}%)`));
     const bar = el("span", "pp-tab-bar pp-coll-bar"); const f = el("span"); f.style.width = (have / Math.max(1, list.length) * 100) + "%"; bar.append(f); head.append(bar);
     sec.append(head);
+    sec.append(profitSection(prof, k));
     if (!missing.length) { sec.append(el("p", "empty", `You know every ${prof} recipe in Forever's game data.`)); return sec; }
     const me = myFaction(), groups = new Map(COLLECT.map(([g]) => [g, []]));
     for (const e of missing) { const w = collectWay(e, me); groups.get(w.g).push({ e, ...w }); }
