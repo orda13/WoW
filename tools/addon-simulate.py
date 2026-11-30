@@ -438,6 +438,13 @@ SpellBookSpellIconsFrame.shown = false''')
 L.execute('SpellBookFrame.hooks.OnShow(SpellBookFrame)')
 print('Forever spellbook: tab after the 4th tab', L.eval('LevelingLedgerTrainingTab.point[1] == "LEFT" and LevelingLedgerTrainingTab.point[2] == FTABS[4] and LevelingLedgerTrainingTab.point[3]'), 'gap', L.eval('LevelingLedgerTrainingTab.point[4]'),
       '| dressed like them', L.eval('LevelingLedgerTrainingTab.icon ~= nil and #(LevelingLedgerDB.errors or {}) == 0'), '| page on the parchment', L.eval('LevelingLedgerTrainingPage.point[2] == PARCH'), '| errors', L.eval('#(LevelingLedgerDB.errors or {})'))
+# the same on a 4K screen at a small UI scale (the user's): tabs 22 wide, 27 under the top of a 330x420 window; and /ledger train debug
+L.execute('''SpellBookFrame.geo = { 100, 900, 330, 420 }
+for i = 1, 4 do FTABS[i].geo = { 130 + (i - 1) * 25, 873, 22, 22 } end
+PARCH.geo = { 105, 840, 320, 410 }''')
+L.execute('SpellBookFrame.hooks.OnShow(SpellBookFrame)')
+print('Forever spellbook, small UI scale: after the 4th tab', L.eval('LevelingLedgerTrainingTab.point[2] == FTABS[4]'), '| page on the parchment', L.eval('LevelingLedgerTrainingPage.point[2] == PARCH'), '| errors', L.eval('#(LevelingLedgerDB.errors or {})'))
+slash_('train debug')
 # folding, shift-click linking, ignore and take back (on the spellbook page)
 _hdr = L.eval('function() for _, fr in ipairs(FRAMES) do if type(fr.name) == "table" and fr.shown and type(fr.item) == "table" and fr.item.head and fr.item.head.key == "now" then return fr end end end')()
 _hdr.scripts.OnClick(_hdr, 'LeftButton'); print('folded:', [_clean(r) for r in list(L.eval(_rowsf)().values())][:2]); _hdr.scripts.OnClick(_hdr, 'LeftButton')

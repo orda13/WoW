@@ -266,46 +266,107 @@ end
 -- spellbook's spell pages with parchment while it's chosen; any other tab, or closing the book, puts the spells back.
 local tab, page, tabOn = nil, nil, false
 local function book() return rawget(_G, "SpellBookFrame") or rawget(_G, "PlayerSpellsFrame") end
-local function visible(f) return f and f.IsShown and f:IsShown() and f.GetLeft and f:GetLeft() and f:GetTop() end
+-- positions on screen (frames can have their own scale), so sizes compare whatever the UI scale or resolution
+local function sc(f) return (f.GetEffectiveScale and f:GetEffectiveScale()) or 1 end
+local function box(f)
+  local l, t = f:GetLeft(), f:GetTop()
+  if not (l and t) then return nil end
+  local k = sc(f)
+  local w, h = (f:GetWidth() or 0) * k, (f:GetHeight() or 0) * k
+  return { l = l * k, t = t * k, w = w, h = h, r = l * k + w, b = t * k - h }
+end
+local function visible(f) return f and f.IsShown and f:IsShown() and f.GetLeft and box(f) end
 local function kids(f, depth, out)
   out = out or {}
-  if depth <= 0 or not (f and f.GetChildren) then return out end
+  if depth <= 0 or not (f and f.GetChildren) or #out > 4000 then return out end
   for _, c in ipairs({ f:GetChildren() }) do if c ~= tab and c ~= page then out[#out + 1] = c; kids(c, depth - 1, out) end end
   return out
 end
+-- the whole spellbook window: the book's outermost frame below UIParent (the tabs can sit on it rather than the book)
+local function rootOf(b)
+  local r, n = b, 0
+  while r.GetParent and n < 6 do
+    local p = r:GetParent()
+    if not p or p == UIParent or p == rawget(_G, "UIParent") or not visible(p) then break end
+    r, n = p, n + 1
+  end
+  return r
+end
 -- the spellbook's category tabs: classic names (SpellBookSkillLineTab1, 2, ...); otherwise, as WoW Forever's spellbook
--- has them, the row of square buttons near its top, under the title bar (close and maximise buttons left out)
+-- has them, the row of square buttons near the window's top, under the title bar, in its left part (so not the close
+-- and maximise buttons). Sizes are relative to the window: a 4K screen at a small UI scale makes everything smaller.
+local function tabCandidates(b)
+  local root = rootOf(b)
+  local R = box(root)
+  local out = {}
+  if not R then return out, root end
+  for _, c in ipairs(kids(root, 7)) do
+    local B = visible(c) and box(c)
+    if B and c.IsObjectType and (c:IsObjectType("Button") or (c.IsMouseEnabled and c:IsMouseEnabled())) then
+      local below = R.t - B.t
+      if B.w >= R.w * 0.025 and B.w <= R.w * 0.14 and math.abs(B.w - B.h) <= B.w * 0.2
+        and below >= R.h * 0.015 and below <= R.h * 0.3 and B.l < R.l + R.w * 0.6 then out[#out + 1] = { f = c, B = B } end
+    end
+  end
+  table.sort(out, function(x, y) if math.abs(x.B.t - y.B.t) > x.B.h * 0.3 then return x.B.t > y.B.t end return x.B.l < y.B.l end)
+  return out, root
+end
 local function skillTabs(b)
   local list = {}
   for i = 1, 12 do local t = rawget(_G, "SpellBookSkillLineTab" .. i); if t and t.IsShown and t:IsShown() then list[#list + 1] = t end end
   if #list > 0 or not visible(b) then return list, "classic" end
-  local top, left, right = b:GetTop(), b:GetLeft(), b:GetRight() or (b:GetLeft() + (b:GetWidth() or 0))
-  local found = {}
-  for _, c in ipairs(kids(b, 4)) do
-    if visible(c) and c.IsObjectType and (c:IsObjectType("Button")) then
-      local w, h = c:GetWidth() or 0, c:GetHeight() or 0
-      local below = top - c:GetTop()
-      if w >= 24 and w <= 60 and math.abs(w - h) <= 6 and below >= 28 and below <= 130 and c:GetLeft() < left + (right - left) * 0.6 then found[#found + 1] = c end
+  local found = tabCandidates(b)
+  -- the row: the top row of at least two square buttons the same size, side by side
+  local best = {}
+  for _, first in ipairs(found) do
+    local row = {}
+    for _, c in ipairs(found) do
+      if math.abs(c.B.t - first.B.t) <= first.B.h * 0.3 and math.abs(c.B.w - first.B.w) <= first.B.w * 0.2 then row[#row + 1] = c end
     end
+    if #row >= 2 and #row > #best then best = row end
+    if #best >= 2 then break end
   end
-  table.sort(found, function(x, y) return x:GetLeft() < y:GetLeft() end)
-  -- the row: buttons level with the first one
-  local row = {}
-  for _, c in ipairs(found) do if not row[1] or math.abs(c:GetTop() - row[1]:GetTop()) <= 6 then row[#row + 1] = c end end
-  return row, "found"
+  table.sort(best, function(x, y) return x.B.l < y.B.l end)
+  for i, c in ipairs(best) do list[i] = c.f end
+  return list, "found"
 end
--- the spellbook's page area: its biggest panel under the tabs
+-- the spellbook's page area: the window's biggest panel under the tabs
 local function contentArea(b, tabs)
   if not visible(b) then return nil end
-  local floor = (tabs[1] and tabs[1].GetBottom and tabs[1]:GetBottom()) or (b:GetTop() - 80)
+  local root = rootOf(b)
+  local R = box(root)
+  local floor = tabs[1] and box(tabs[1]) and box(tabs[1]).b or (R.t - R.h * 0.12)
   local best, area = nil, 0
-  for _, c in ipairs(kids(b, 3)) do
-    if visible(c) and c.GetWidth and not (c.IsObjectType and c:IsObjectType("Button")) then
-      local w, h = c:GetWidth() or 0, c:GetHeight() or 0
-      if c:GetTop() <= floor + 24 and w * h > area and w > 200 and h > 200 then best, area = c, w * h end
+  for _, c in ipairs(kids(root, 4)) do
+    local B = visible(c) and box(c)
+    if B and not (c.IsObjectType and c:IsObjectType("Button")) then
+      if B.t <= floor + R.h * 0.04 and B.w * B.h > area and B.w > R.w * 0.5 and B.h > R.h * 0.4 then best, area = c, B.w * B.h end
     end
   end
   return best
+end
+-- /ledger train debug: what the search sees, to fix it for a spellbook laid out differently
+local function debugBook()
+  local b = book()
+  if not b then print(TAG .. "No spellbook frame (SpellBookFrame or PlayerSpellsFrame) found. Open the spellbook first.") return end
+  if not visible(b) then print(TAG .. "Open the spellbook, then type /ledger train debug again.") return end
+  local root = rootOf(b)
+  local R = box(root)
+  local function nm(f) return (f.GetName and f:GetName()) or (f.GetDebugName and f:GetDebugName()) or "?" end
+  print(TAG .. "book " .. nm(b) .. ", window " .. nm(root) .. string.format(" %.0fx%.0f", R.w, R.h))
+  local tabs, how = skillTabs(b)
+  print(TAG .. "tabs found (" .. how .. "): " .. #tabs .. (tabs[1] and (", first " .. nm(tabs[1])) or ""))
+  local area = contentArea(b, tabs)
+  print(TAG .. "page area: " .. (area and nm(area) or "none"))
+  local n = 0
+  for _, c in ipairs(kids(root, 7)) do
+    local B = visible(c) and box(c)
+    if B and B.w <= R.w * 0.2 and B.h <= R.h * 0.2 and R.t - B.t <= R.h * 0.35 and B.w > 4 then
+      n = n + 1
+      if n <= 25 then print(string.format("  %s %s %.0fx%.0f at +%.0f,-%.0f%s", c.GetObjectType and c:GetObjectType() or "?", nm(c), B.w, B.h, B.l - R.l, R.t - B.t, (c.IsMouseEnabled and c:IsMouseEnabled()) and " mouse" or "")) end
+    end
+  end
+  if n > 25 then print("  ...and " .. (n - 25) .. " more") end
 end
 -- the look of one of the spellbook's tabs on ours: every texture but its icon, same file or atlas, size and place
 local function copyTabLook(src, dst)
@@ -456,6 +517,7 @@ ns.toggleTraining = toggleWindow
 function ns.trainCommand(arg)
   arg = (arg or ""):match("^%s*(.-)%s*$")
   if arg == "reset" then local d = db(); if d then d.trainIgnore = {} end; print(TAG .. "Ignored spells are back on the training list."); refresh() return end
+  if arg == "debug" then debugBook() return end
   if arg == "list" then
     local l = lists()
     print(TAG .. #l.now.rows .. " to train now" .. (l.now.total > 0 and (", " .. coins(l.now.total)) or "") .. (l.now.unpriced > 0 and (" (+" .. l.now.unpriced .. " not priced yet)") or "") .. ":")
