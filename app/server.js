@@ -47,6 +47,8 @@ config.access = config.access || {};
 const PORT = config.port || 8787;
 const dataDir = config.dataDir ? path.resolve(APP, config.dataDir) : path.join(APP, "data");
 const store = new Store(path.join(dataDir, "store.json"), path.join(dataDir, "seed.json"));
+const ahHistory = require("./lib/ahhistory");
+ahHistory.init(dataDir); // auction price history, pooled like shared/ahprices (data/ahhistory.json)
 
 // ---------- daily backups (data/backups, last 14 days by default) ----------
 const backups = startBackups({ store, dir: path.join(dataDir, "backups"), keepDays: () => config.backupDays || 14, log });
@@ -281,6 +283,8 @@ const server = http.createServer(async (req, res) => {
       if (req.method === "POST") { const id = st.add(col, await json(req)); return send(res, 200, { id }); }
     }
     // export one character's data: /api/export?char=<id>&what=json|sessions|levels|characters|items|quests
+    // the auction price history, for everyone signed in (pooled, like the prices themselves)
+    if (p === "/api/ahhistory" && req.method === "GET") return send(res, 200, ahHistory.view());
     if (p === "/api/export" && req.method === "GET") {
       const c = findCharOf(t, url.searchParams.get("char"));
       if (!c) return send(res, 404, { error: "unknown character" });
@@ -480,5 +484,5 @@ const server = http.createServer(async (req, res) => {
 });
 // Listen on this PC only. Cloudflare Tunnel connects from here too, so nothing is exposed to your network.
 server.listen(PORT, "127.0.0.1", () => log(`Leveling Ledger ${VERSION} on http://localhost:${PORT}`));
-function shutdown() { log("Stopping"); try { store.flushNow(); } catch {} process.exit(0); }
+function shutdown() { log("Stopping"); try { store.flushNow(); } catch {} try { ahHistory.flush(); } catch {} process.exit(0); }
 process.on("SIGINT", shutdown); process.on("SIGTERM", shutdown);

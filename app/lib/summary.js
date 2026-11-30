@@ -2,6 +2,7 @@
 // The hub serves it as JSON; the hub and each relay write it into the add-on's folder as Shared.lua, which WoW
 // loads at login and /reload. WoW runs that file as code, so it is written here from checked data only:
 // numbers, and text with every special or non-ASCII byte escaped, so nothing in a name can become code.
+const history = require("./ahhistory");
 const fs = require("fs");
 const path = require("path");
 
@@ -53,12 +54,14 @@ function buildSummary(store) {
     const ids = Object.keys(t || {}).filter((id) => t[id] && /^[a-z0-9-]{1,40}$/.test(id)).slice(0, 100);
     if (ids.length) secrets[String(who).toLowerCase()] = ids;
   }
-  // auction prices from every device (shared/ahprices), the newest MAX_PRICES: { id: [copper each, listed, seen at (s)] },
+  // auction prices from every device (shared/ahprices), the newest MAX_PRICES: { id: [copper each, listed, seen at (s), usual?] },
   // for the price line on reagent tooltips in game
   const ah = {};
   const prices = Object.entries((store.get("shared/ahprices") || {}).items || {}).filter(([id, v]) => /^\d{1,9}$/.test(id) && v && v.p > 0)
     .sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(0, MAX_PRICES);
-  for (const [id, v] of prices) ah[id] = [Math.round(v.p), v.n || 0, Math.floor((v.at || 0) / 1000)];
+  // with the usual price (the median of its last 14 days' lows, lib/ahhistory.js) once it's been seen on 3 days
+  const usual = history.medians();
+  for (const [id, v] of prices) { ah[id] = [Math.round(v.p), v.n || 0, Math.floor((v.at || 0) / 1000)]; if (usual[id]) ah[id].push(Math.round(usual[id].med)); }
   // which of your characters knows which recipe (shared/knownrecipes): { "talwyn bank": { name, profs: { Tailoring: { skill, recipes } } } }
   const known = {};
   for (const [who, k] of Object.entries((store.get("shared/knownrecipes") || {}).byChar || {}).slice(0, MAX_CHARS)) {
@@ -140,7 +143,8 @@ function toLua(sum) {
   const ah = [];
   for (const [id, v] of Object.entries((sum && sum.ah) || {}).slice(0, MAX_PRICES)) {
     if (!/^\d{1,9}$/.test(id) || !Array.isArray(v) || !(int(v[0], 1e10) > 0)) continue;
-    ah.push(`[${id}]={${int(v[0], 1e10)},${int(v[1], 1e7)},${int(v[2], 4e9)}}`);
+    const usual = int(v[3], 1e10);
+    ah.push(`[${id}]={${int(v[0], 1e10)},${int(v[1], 1e7)},${int(v[2], 4e9)}${usual > 0 ? "," + usual : ""}}`);
   }
   const recipes = [];
   for (const [who, r] of Object.entries((sum && sum.recipes) || {}).slice(0, MAX_CHARS)) {

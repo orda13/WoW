@@ -367,7 +367,7 @@ GetItemInfo = function(link) local id = tonumber(tostring(link):match("item:(%d+
 LevelingLedgerDB.ah = LevelingLedgerDB.ah or {}
 LevelingLedgerDB.ah[2447] = { p = 95, n = 40, at = T - 3600 * 30 }
 LevelingLedgerDB.ah[2450] = { p = 300, n = 3, at = T - 86400 * 9 }
-LevelingLedgerShared = LevelingLedgerShared or {}; LevelingLedgerShared.ah = { [2450] = { 182, 12, T - 7200 } }
+LevelingLedgerShared = LevelingLedgerShared or {}; LevelingLedgerShared.ah = { [2450] = { 182, 12, T - 7200, 260 } }
 GetCoinTextureString = function(c) local g, s2, cp = math.floor(c / 10000), math.floor(c / 100) % 100, c % 100; return (g > 0 and (g .. "g ") or "") .. (s2 > 0 and (s2 .. "s ") or "") .. cp .. "c" end''')
 L.execute('GameTooltip:SetItem("Peacebloom", "|cffffffff|Hitem:2447::::::::13:::::|h[Peacebloom]|h|r")')
 print('tooltip for Peacebloom:', list(L.globals().GameTooltip.lines.values()))

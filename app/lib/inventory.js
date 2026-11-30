@@ -1,5 +1,6 @@
 // Every character the add-on knows, across all WoW accounts, with gold, bags and bank:
 // kept in shared/inventories (not per character, so every ledger sees all of them) and item names in shared/items.
+const history = require("./ahhistory");
 const path = require("path");
 const { arr } = require("./lua");
 
@@ -80,6 +81,7 @@ function mergeInventories(store, data, file) {
     for (const [id, v] of Object.entries(data.ah)) {
       if (!/^\d{1,9}$/.test(id) || !v || !(v.p > 0)) continue;
       const at = (v.at || 0) * 1000;
+      history.record(id, v.p, v.n, at); // the day's row in the price history (lib/ahhistory.js; only on the hub)
       if (items[id] && items[id].at >= at) continue;
       // the price tiers the scan saw ({ {copper each, how many}, ... }, cheapest first), for costs at real quantities
       const tiers = (Array.isArray(v.l) ? v.l : v.l && typeof v.l === "object" ? Object.values(v.l) : [])

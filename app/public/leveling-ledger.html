@@ -306,9 +306,9 @@ body.needs-setup [data-view], body.needs-setup .views { display: none !important
 .qsnip mark { background: color-mix(in srgb, var(--brass) 30%, transparent); color: var(--fg); border-radius: 2px; padding: 0 1px; }
 
 /* Session history charts */
-:root { --chart: #b8852f; }
-@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --chart: #9a6a17; } }
-:root[data-theme="light"] { --chart: #9a6a17; }
+:root { --chart: #b8852f; --mk-lo: #3f7fe8; --mk-hi: #d9822b; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --chart: #9a6a17; --mk-lo: #2457b8; --mk-hi: #995b05; } }
+:root[data-theme="light"] { --chart: #9a6a17; --mk-lo: #2457b8; --mk-hi: #995b05; }
 .hist-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 @media (max-width: 900px) { .hist-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 420px) { .hist-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -464,6 +464,21 @@ table.gbest tr.on td { font-weight: 700; }
 .pp-coll-head .pp-coll-bar { flex: 1 0 100%; max-width: 420px; }
 .pp-where { margin-left: 4px; font-size: .82rem; }
 .pp-where-box { margin: 4px 0 8px; }
+.mk-head { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; margin-bottom: 8px; }
+.mk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 1100px) { .mk-grid { grid-template-columns: minmax(0, 1fr); } }
+.mk-box h3 { font-family: var(--display); font-size: .95rem; margin: 4px 0 6px; }
+.mk-box table.rep tr.mk-row { cursor: pointer; } .mk-box table.rep tr.mk-row:hover td { background: var(--surface-2); }
+.mk-chart { position: relative; }
+.mk-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.mk-chart .ax { fill: var(--muted); font: 11px var(--body); }
+.mk-chart .grid { stroke: var(--line); stroke-width: 1; opacity: .6; }
+.mk-tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font-size: .82rem; color: var(--fg); white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+.mk-key { font-size: .82rem; color: var(--muted); display: flex; gap: 14px; flex-wrap: wrap; margin-top: 2px; }
+.mk-key i { display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--chart); vertical-align: middle; margin-right: 4px; }
+.mk-key i.dash { border-top: 1px dashed var(--muted); }
+.mk-pick { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0 8px; }
+.mk-pick input { min-width: 260px; }
 .pp-profit { margin: 6px 0 10px; } .pp-profit td { vertical-align: top; } .pp-profit-sub { display: block; margin-top: 8px; }
 .rep-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 8px; }
 table.rep { border-collapse: collapse; width: 100%; font-size: .88rem; }
@@ -1394,6 +1409,12 @@ details.ab-lv[open] .ab-strip { display: none; }
     <p class="hint">The most effective way from your skill to 300, one profession at a time (pick it from the tabs), worked out again every time your skill, recipes or materials change, so you can do things your own way and the guide follows. Crafting: for each point, the recipe with the lowest expected cost: every recipe you know, can train at your skill, can buy from a vendor in a zone near your level, or can buy on the auction house; orange always gives a point, yellow and green less often, so their cost counts for more; what a recipe costs to learn is spread over the points it gives. Materials on any of your characters are free; the rest are priced at the cheapest you've seen: a vendor (with your reputation discount), the auction house, or making them yourself (bolts, powders). Ranks your character level doesn't allow yet end the plan there. Each step shows which materials you already have, which another character holds, and what's left to get and where it's cheapest. Skip leaves a recipe out. Gathering, mining and skinning: the best zone for each part of the way. At 300 a crafting profession's guide turns to what sells best at the auction house for what its materials cost there, and to collecting the recipes you don't know yet, grouped by how to get them.</p>
     <p class="hint" id="ppDiscount"></p>
     <div id="profPlan"><p class="empty">Loading recipes…</p></div>
+  </section>
+
+  <section class="panel" id="marketPanel" data-view="skills">
+    <header><h2>Auction house market</h2></header>
+    <p class="hint">Every auction price the add-on sees (your scans and everyone's on this hub) is kept as each item's lowest and highest price per day, for 120 days. An item's usual price is the median of its daily lows over the 14 days it was seen before the newest one, once it's been seen on 3 days. Buy low: items listed at least 20% under their usual price lately, with what you'd make reselling one at the usual price after the auction house's 5% cut. Sell now: things your characters hold that sell at least 15% above usual. The weekday chart shows how far the whole market's prices run above or below usual on each day of the week, from every item seen on 5 days or more. Pick any item, or click a row, to see its prices day by day. Scan the auction house often (/ledger scan): the more days, the better these get.</p>
+    <div id="market"><p class="empty">Loading price history…</p></div>
   </section>
 
   <section class="panel" id="gatherPanel" data-view="skills">
@@ -4136,6 +4157,198 @@ details.ab-lv[open] .ab-strip { display: none; }
     if (by("o") || by("in")) return { g: "container", l: by("o") || by("in") };
     return { g: otherOnly ? "other" : "unknown", l: e.learn[0] };
   }
+  // ---------- the auction house market: price history (/api/ahhistory, from lib/ahhistory.js) ----------
+  // rows per item: [day, lowest, highest, most listed]; day = days since 1970 in the hub's time zone
+  const AHH = { data: null, loading: false, timer: null, stats: new Map(), pick: null };
+  const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], WDF = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const dayWd = (d) => (d + 4) % 7; // 1 January 1970 was a Thursday
+  const dayText = (d) => new Date(d * 86400000).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
+  const medianOf = (a) => { if (!a.length) return null; const x = [...a].sort((p, q) => p - q), m = x.length >> 1; return x.length % 2 ? x[m] : Math.round((x[m - 1] + x[m]) / 2); };
+  function loadAhHistory(force) {
+    if (AHH.loading || (AHH.data && !force)) return;
+    AHH.loading = true;
+    fetch("/api/ahhistory").then((r) => (r.ok ? r.json() : null)).then((d) => {
+      AHH.loading = false;
+      if (!d || !d.items) { if (!AHH.data) $("market").replaceChildren(el("p", "empty", "Couldn't load the price history.")); return; }
+      AHH.data = d; AHH.stats = new Map();
+      renderMarket();
+      try { renderProfPlan(); } catch (e) { console.error(e); }
+    }).catch(() => { AHH.loading = false; });
+  }
+  // new prices came in: fetch the history again shortly (the hub adds them to it as it imports)
+  function ahHistoryChanged() { if (!AHH.data) return; clearTimeout(AHH.timer); AHH.timer = setTimeout(() => loadAhHistory(true), 4000); }
+  // an item's numbers: newest price, usual (median of the 14 days before the newest), 30-day low and high, days seen
+  function ahStats(id) {
+    if (!AHH.data) return null;
+    id = String(id);
+    if (AHH.stats.has(id)) return AHH.stats.get(id);
+    const rows = AHH.data.items[id]; let out = null;
+    if (rows && rows.length) {
+      const last = rows[rows.length - 1], cur = ahPrice(id);
+      const r30 = rows.filter((r) => r[0] > AHH.data.today - 30);
+      out = { rows, now: cur ? cur.p : last[1], listed: cur ? cur.n : last[3], usual: rows.length >= 3 ? medianOf(rows.slice(0, -1).slice(-14).map((r) => r[1])) : null,
+        lo30: Math.min(...r30.map((r) => r[1])), hi30: Math.max(...r30.map((r) => r[2])), days: rows.length, lastDay: last[0] };
+    }
+    AHH.stats.set(id, out); return out;
+  }
+  // how far prices run above or below usual on each weekday, over the items given (or the whole market)
+  function weekdayIndex(ids) {
+    const sum = Array(7).fill(0), n = Array(7).fill(0), days = new Set();
+    for (const id of ids || Object.keys(AHH.data.items)) {
+      const rows = AHH.data.items[id]; if (!rows || rows.length < 5) continue;
+      const med = medianOf(rows.map((r) => r[1])); if (!med) continue;
+      for (const r of rows) { const w = dayWd(r[0]); sum[w] += r[1] / med; n[w]++; days.add(r[0]); }
+    }
+    return { pct: sum.map((x, i) => (n[i] ? (x / n[i] - 1) * 100 : null)), n, days: days.size };
+  }
+  function buyLowRows() {
+    const out = [];
+    for (const id of Object.keys(AHH.data.items)) {
+      const s = ahStats(id);
+      if (!s || !s.usual || s.days < 5 || AHH.data.today - s.lastDay > 2 || s.now > s.usual * 0.8) continue;
+      const gain = Math.floor(s.usual * 0.95) - s.now; if (gain <= 0) continue;
+      out.push({ id, s, gain });
+    }
+    // what a flip is worth: the gain on one, times how many were up for sale (up to 20)
+    return out.sort((a, b) => b.gain * Math.min(b.s.listed || 1, 20) - a.gain * Math.min(a.s.listed || 1, 20)).slice(0, 15);
+  }
+  function sellNowRows() {
+    const held = new Map();
+    for (const c of invChars()) for (const src of [c.bags || {}, c.bank || {}]) for (const [id, q] of Object.entries(src)) {
+      const h = held.get(id) || { q: 0, who: new Set() }; h.q += q; h.who.add(isMe(c) ? "you" : c.name); held.set(id, h);
+    }
+    const out = [];
+    for (const [id, h] of held) {
+      const s = ahStats(id);
+      if (!s || !s.usual || s.days < 5 || AHH.data.today - s.lastDay > 2 || s.now < s.usual * 1.15) continue;
+      out.push({ id, s, h, extra: h.q * (s.now - s.usual), value: h.q * Math.floor(s.now * 0.95) });
+    }
+    return out.sort((a, b) => b.extra - a.extra).slice(0, 15);
+  }
+  const pctText = (now, usual) => { const p = Math.round((now / usual - 1) * 100); return (p > 0 ? "+" : "") + p + "%"; };
+  function marketTable(heads, rows, cells) {
+    const t = el("table", "rep");
+    const hr = el("tr"); for (const h of heads) hr.append(el("th", null, h)); t.append(hr);
+    for (const r of rows) {
+      const tr = el("tr", "mk-row"); tr.tabIndex = 0; tr.title = "Show its prices day by day";
+      for (const c of cells(r)) { const td = el("td"); if (c instanceof Node) td.append(c); else td.textContent = c; tr.append(td); }
+      const open = () => { AHH.pick = r.id; renderMarket(); $("mkChartBox") && $("mkChartBox").scrollIntoView({ block: "nearest", behavior: "smooth" }); };
+      tr.onclick = open; tr.onkeydown = (ev) => { if (ev.key === "Enter") open(); };
+      t.append(tr);
+    }
+    return t;
+  }
+  const itemLink = (id) => { const it = invItemName(id); return whA("item", id, it.n, "who q" + (it.q ?? 1)); };
+  // the whole market by weekday: bars above or below usual (blue cheaper, orange dearer), with a hover note
+  function weekdayChart(ix) {
+    const W = 420, H = 150, top = 14, bottom = 22, mid = top + (H - top - bottom) / 2;
+    const max = Math.max(2, ...ix.pct.map((v) => Math.abs(v || 0)));
+    const sc = (H - top - bottom) / 2 / max, bw = 36, gap = (W - 7 * bw) / 8;
+    const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("role", "img");
+    const best = ix.pct.indexOf(Math.min(...ix.pct.filter((v) => v != null))), worst = ix.pct.indexOf(Math.max(...ix.pct.filter((v) => v != null)));
+    svg.setAttribute("aria-label", `Prices by weekday: lowest on ${WDF[best]}, highest on ${WDF[worst]}`);
+    const add = (tag, at, text) => { const e = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(at)) e.setAttribute(k, v); if (text != null) e.textContent = text; svg.append(e); return e; };
+    add("line", { x1: 0, x2: W, y1: mid, y2: mid, class: "grid" });
+    ix.pct.forEach((v, i) => {
+      const x = gap + i * (bw + gap);
+      if (v != null) {
+        const h = Math.max(2, Math.abs(v) * sc), y = v >= 0 ? mid - h : mid;
+        const r = add("rect", { x, y, width: bw, height: h, rx: 4, fill: v >= 0 ? "var(--mk-hi)" : "var(--mk-lo)" });
+        const tt = document.createElementNS(ns, "title"); tt.textContent = `${WD[i]}: ${v >= 0 ? "+" : ""}${v.toFixed(1)}% against usual (${ix.n[i]} prices)`; r.append(tt);
+        if (i === best || i === worst) add("text", { x: x + bw / 2, y: v >= 0 ? y - 3 : y + h + 11, "text-anchor": "middle", class: "ax" }, `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`);
+      }
+      add("text", { x: x + bw / 2, y: H - 6, "text-anchor": "middle", class: "ax" }, WD[i]);
+    });
+    const box = el("div", "mk-chart"); box.append(svg);
+    return box;
+  }
+  // one item's prices day by day: its daily low (the line), the usual price (dashed), a crosshair with the day's numbers
+  function priceChart(id) {
+    const s = ahStats(id); if (!s) return el("p", "muted", "No prices for that item yet.");
+    const rows = s.rows, W = 640, H = 220, L = 64, R = 10, T = 10, B = 24;
+    const x0 = rows[0][0], x1 = Math.max(rows[rows.length - 1][0], x0 + 1);
+    const lo = Math.min(...rows.map((r) => r[1]), s.usual || Infinity), hi = Math.max(...rows.map((r) => r[1]), s.usual || 0);
+    const pad = Math.max(1, (hi - lo) * 0.12), y0 = Math.max(0, lo - pad), y1 = hi + pad;
+    const X = (d) => L + (d - x0) / (x1 - x0) * (W - L - R), Y = (p) => T + (1 - (p - y0) / (y1 - y0)) * (H - T - B);
+    const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", `${invItemName(id).n}: daily lowest price over ${rows.length} days`);
+    const add = (tag, at, text, parent = svg) => { const e = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(at)) e.setAttribute(k, v); if (text != null) e.textContent = text; parent.append(e); return e; };
+    for (let i = 0; i <= 3; i++) { const p = y0 + (y1 - y0) * i / 3; add("line", { x1: L, x2: W - R, y1: Y(p), y2: Y(p), class: "grid" }); add("text", { x: L - 6, y: Y(p) + 4, "text-anchor": "end", class: "ax" }, money(Math.round(p))); }
+    const ticks = Math.min(6, rows.length);
+    for (let i = 0; i < ticks; i++) { const d = Math.round(x0 + (x1 - x0) * (ticks === 1 ? 0 : i / (ticks - 1))); add("text", { x: X(d), y: H - 6, "text-anchor": i === 0 ? "start" : i === ticks - 1 ? "end" : "middle", class: "ax" }, dayText(d)); }
+    if (s.usual) add("line", { x1: L, x2: W - R, y1: Y(s.usual), y2: Y(s.usual), stroke: "var(--muted)", "stroke-dasharray": "4 4", "stroke-width": 1 });
+    add("path", { d: rows.map((r, i) => `${i ? "L" : "M"}${X(r[0]).toFixed(1)},${Y(r[1]).toFixed(1)}`).join(""), fill: "none", stroke: "var(--chart)", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" });
+    if (rows.length === 1) add("circle", { cx: X(rows[0][0]), cy: Y(rows[0][1]), r: 4, fill: "var(--chart)" });
+    const cross = add("line", { y1: T, y2: H - B, stroke: "var(--muted)", "stroke-width": 1, visibility: "hidden" });
+    const dot = add("circle", { r: 4, fill: "var(--chart)", stroke: "var(--surface)", "stroke-width": 2, visibility: "hidden" });
+    const hit = add("rect", { x: L, y: T, width: W - L - R, height: H - T - B, fill: "transparent" });
+    const box = el("div", "mk-chart"), tip = el("div", "mk-tip"); tip.hidden = true; box.append(svg, tip);
+    hit.addEventListener("mousemove", (ev) => {
+      const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+      let best = rows[0]; for (const r of rows) if (Math.abs(X(r[0]) - p.x) < Math.abs(X(best[0]) - p.x)) best = r;
+      cross.setAttribute("x1", X(best[0])); cross.setAttribute("x2", X(best[0])); cross.setAttribute("visibility", "visible");
+      dot.setAttribute("cx", X(best[0])); dot.setAttribute("cy", Y(best[1])); dot.setAttribute("visibility", "visible");
+      tip.replaceChildren(el("b", null, `${WD[dayWd(best[0])]} ${dayText(best[0])}`), el("br"), document.createTextNode("Lowest "), moneyEl(best[1]), ...(best[2] > best[1] ? [document.createTextNode(" · highest "), moneyEl(best[2])] : []), el("br"), el("span", "muted", `${best[3]} listed`));
+      tip.hidden = false;
+      const bw = box.clientWidth, px = X(best[0]) / W * bw;
+      tip.style.left = Math.min(bw - tip.offsetWidth - 4, Math.max(0, px + 10)) + "px"; tip.style.top = (Y(best[1]) / H * box.clientHeight - 40) + "px";
+    });
+    hit.addEventListener("mouseleave", () => { tip.hidden = true; cross.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); });
+    const key = el("div", "mk-key"); const k1 = el("span"); k1.append(el("i"), document.createTextNode("Lowest price each day")); key.append(k1);
+    if (s.usual) { const k2 = el("span"); k2.append(el("i", "dash"), document.createTextNode("Usual price")); key.append(k2); }
+    box.append(key);
+    return box;
+  }
+  function renderMarket() {
+    const box = $("market"); if (!box || !AHH.data) return;
+    const ids = Object.keys(AHH.data.items);
+    if (!ids.length) { box.replaceChildren(el("p", "empty", "No auction prices recorded yet. Open the auction house with the add-on and scan (/ledger scan); the history starts with the next import.")); return; }
+    const allDays = new Set(); let first = Infinity;
+    for (const rows of Object.values(AHH.data.items)) for (const r of rows) { allDays.add(r[0]); first = Math.min(first, r[0]); }
+    const head = el("div", "mk-head");
+    head.append(el("span", "muted", `History since ${dayText(first)} · ${fmt(ids.length)} items · ${allDays.size} day${allDays.size === 1 ? "" : "s"} with prices`));
+    const grid = el("div", "mk-grid");
+    // buy low
+    const bl = el("div", "mk-box"); bl.append(el("h3", null, "Buy low"));
+    const blRows = buyLowRows();
+    if (blRows.length) bl.append(marketTable(["Item", "Now", "Usual", "", "Resell gain", "Listed"], blRows, (r) => [itemLink(r.id), moneyEl(r.s.now), moneyEl(r.s.usual), el("span", "rep-up", pctText(r.s.now, r.s.usual)), moneyEl(r.gain), String(r.s.listed || "")]));
+    else bl.append(el("p", "muted", allDays.size < 5 ? `Needs prices from 5 different days to know what's usual (${allDays.size} so far).` : "Nothing seen lately at 20% or more under its usual price."));
+    // sell now
+    const sn = el("div", "mk-box"); sn.append(el("h3", null, "Sell now: what you hold"));
+    const snRows = S.inv ? sellNowRows() : [];
+    if (snRows.length) sn.append(marketTable(["Item", "Held", "Now", "Usual", "", "Worth"], snRows, (r) => { const h = el("span", null, String(r.h.q)); h.title = [...r.h.who].join(", "); return [itemLink(r.id), h, moneyEl(r.s.now), moneyEl(r.s.usual), el("span", "rep-up", pctText(r.s.now, r.s.usual)), moneyEl(r.value)]; }));
+    else sn.append(el("p", "muted", allDays.size < 5 ? `Needs prices from 5 different days (${allDays.size} so far).` : "Nothing your characters hold sells 15% or more above usual right now."));
+    // weekdays
+    const wk = el("div", "mk-box"); wk.append(el("h3", null, "When prices run low and high"));
+    const ix = weekdayIndex();
+    if (ix.days >= 7 && ix.n.every((v) => v > 0)) {
+      const vals = ix.pct; const lo = vals.indexOf(Math.min(...vals)), hi = vals.indexOf(Math.max(...vals));
+      wk.append(el("p", "muted", `Across the market, prices are usually lowest on ${WDF[lo]}s (buy) and highest on ${WDF[hi]}s (sell).`), weekdayChart(ix));
+    } else wk.append(el("p", "muted", `Needs a week of scans, with each day of the week covered (${ix.days} day${ix.days === 1 ? "" : "s"} so far).`));
+    // one item
+    const ic = el("div", "mk-box"); ic.id = "mkChartBox"; ic.append(el("h3", null, "An item's prices"));
+    const pick = el("div", "mk-pick"), inp = el("input"); inp.type = "search"; inp.placeholder = "Item name…"; inp.setAttribute("list", "mkItems"); inp.setAttribute("aria-label", "Item to chart");
+    const dl = el("datalist"); dl.id = "mkItems";
+    const named = ids.filter((id) => AHH.data.items[id].length >= 2).map((id) => [invItemName(id).n, id]).filter(([n]) => !/^Item \d+$/.test(n)).sort((a, b) => a[0].localeCompare(b[0]));
+    for (const [n] of named.slice(0, 4000)) { const o = el("option"); o.value = n; dl.append(o); }
+    const byName = new Map(named.map(([n, id]) => [n.toLowerCase(), id]));
+    inp.onchange = () => { const id = byName.get(inp.value.trim().toLowerCase()); if (id) { AHH.pick = id; renderMarket(); } };
+    pick.append(inp, dl); ic.append(pick);
+    const pid = AHH.pick && AHH.data.items[AHH.pick] ? AHH.pick : (blRows[0] || snRows[0] || {}).id;
+    if (pid) {
+      const s = ahStats(pid);
+      inp.value = invItemName(pid).n;
+      const line = el("div", "rs"); line.append(itemLink(pid), document.createTextNode(" · now "), moneyEl(s.now));
+      if (s.usual) line.append(document.createTextNode(" · usually "), moneyEl(s.usual), el("span", s.now <= s.usual ? "rep-up" : "rep-down", " " + pctText(s.now, s.usual)));
+      line.append(document.createTextNode(" · 30 days "), moneyEl(s.lo30), document.createTextNode("–"), moneyEl(s.hi30), el("span", "muted", ` · seen on ${s.days} day${s.days === 1 ? "" : "s"}`));
+      ic.append(line, priceChart(pid));
+      if (s.days >= 14) { const w = weekdayIndex([pid]); const v = w.pct.map((x) => (x == null ? null : x)); const ok = v.filter((x) => x != null); if (ok.length >= 5) ic.append(el("p", "muted", `This item usually costs least on ${WDF[v.indexOf(Math.min(...ok))]}s and most on ${WDF[v.indexOf(Math.max(...ok))]}s.`)); }
+    } else ic.append(el("p", "muted", "Pick an item to see its prices day by day."));
+    grid.append(bl, sn, wk, ic);
+    box.replaceChildren(head, grid);
+  }
   // At 300: what's worth crafting to sell. Each recipe's materials at the auction house's lowest price seen (a
   // reagent only vendors sell, like thread or vials, at the vendor's price), against what the item it makes sells
   // for there, less the auction house's 5% cut. Recipes you know first; then ones you don't know yet that would pay.
@@ -4155,13 +4368,27 @@ details.ab-lv[open] .ab-strip { display: none; }
       }
       if (!ok) continue;
       const qty = e.qty || 1, gross = sell.p * qty, net = Math.floor(gross * 0.95);
-      rows.push({ e, cost, gross, net, profit: net - cost, n: sell.n || 0, at: oldest, known: k.set.has(e.n.toLowerCase()) });
+      // the same at usual prices (the price history), when the item and every auction-bought material have one
+      let uprofit = null;
+      const us = ahStats(e.ci);
+      if (us && us.usual) {
+        let uc = 0, uok = true;
+        for (const [n, q] of e.rg) {
+          const m = MAT.byName && MAT.byName.get(n.toLowerCase()), ms = m && ahStats(m.id);
+          let each = ms && ms.usual;
+          if (!each) { const pr = matPrice(n); const v = pr && [pr, ...(pr.alt || [])].find((o) => o.from === "vendor"); if (v && !(m && ahPrice(m.id))) each = v.p; }
+          if (!each) { uok = false; break; }
+          uc += each * q;
+        }
+        if (uok) uprofit = Math.floor(us.usual * qty * 0.95) - uc;
+      }
+      rows.push({ e, cost, gross, net, profit: net - cost, uprofit, n: sell.n || 0, at: oldest, known: k.set.has(e.n.toLowerCase()) });
     }
     return rows.sort((a, b) => b.profit - a.profit);
   }
   function profitTable(rows) {
     const t = el("table", "rep pp-profit");
-    const hr = el("tr"); for (const h of ["Recipe", "Materials", "Sells for", "Profit", "Listed"]) hr.append(el("th", null, h));
+    const hr = el("tr"); for (const h of ["Recipe", "Materials", "Sells for", "Profit", "Usually", "Listed"]) hr.append(el("th", null, h));
     t.append(hr);
     for (const r of rows) {
       const tr = el("tr");
@@ -4172,9 +4399,12 @@ details.ab-lv[open] .ab-strip { display: none; }
       const td2 = el("td"); td2.append(moneyEl(r.gross));
       const td3 = el("td", r.profit >= 0 ? "rep-up" : "rep-down"); td3.append(document.createTextNode(r.profit >= 0 ? "" : "−"), moneyEl(Math.abs(r.profit)));
       if (r.cost > 0) td3.append(el("span", "muted", ` ${Math.round(r.profit / r.cost * 100)}%`));
+      const tdU = el("td", r.uprofit == null ? "muted" : r.uprofit >= 0 ? "rep-up" : "rep-down");
+      if (r.uprofit == null) { tdU.textContent = "–"; tdU.title = "Needs a few days of prices for the item and its materials"; }
+      else { tdU.append(document.createTextNode(r.uprofit >= 0 ? "" : "−"), moneyEl(Math.abs(r.uprofit))); tdU.title = "Profit at usual prices (the median of the last 14 days' lows)"; }
       const td4 = el("td", "muted", `${r.n ? r.n + " · " : ""}${r.at ? shortDate(r.at) : ""}`);
       td4.title = "How many of the item were listed at its lowest price, and the oldest price used for this row (the item or a material)";
-      tr.append(td0, td1, td2, td3, td4); t.append(tr);
+      tr.append(td0, td1, td2, td3, tdU, td4); t.append(tr);
     }
     return t;
   }
@@ -5153,7 +5383,7 @@ details.ab-lv[open] .ab-strip { display: none; }
     quests: [["❗", "Quests", ["qlogPanel", "questPanel"]], ["🎁", "Gear from quests", ["gearPanel"]]],
     talents: [["🌳", "Talents", ["talPanel"]], ["✨", "Abilities", ["abPanel"]], ["🛡️", "Gear", ["wornPanel", "amrPanel"]], ["🤝", "Reputation", ["repPanel"]]],
     collectables: [["🏆", "Collection", ["collPanel", "collectView"]], ["📚", "Library Books", ["booksPanel"]], ["🛏️", "Quest chains", ["chainPanel"]], ["🗝️", "Secrets", ["secretPanel"]], ["🎒", "Bags", ["bagsPanel"]]],
-    skills: [["📊", "Overview", ["skillsPanel", "favorPanel"]], ["🧭", "Profession guide", ["profPlanPanel"]], ["🌿", "Gathering", ["gatherPanel"]],
+    skills: [["📊", "Overview", ["skillsPanel", "favorPanel"]], ["🧭", "Profession guide", ["profPlanPanel"]], ["💰", "Market", ["marketPanel"]], ["🌿", "Gathering", ["gatherPanel"]],
       ["📖", "Recipes", ["recipePanel"]], ["🧱", "Materials", ["matPanel"]]],
     settings: [["⚙️", "General", ["settingsPanel"]], ["🔌", "Add-on", ["impPanel"]], ["💾", "Backups & export", ["bkPanel", "exportPanel"]]],
   };
@@ -5320,7 +5550,7 @@ details.ab-lv[open] .ab-strip { display: none; }
   // what each page loads when it opens (the Ledger loads it for the favourites from that page too)
   function loadFor(v) {
     if (v === "collectables") { loadCollect(); loadBooks(); loadBags(); }
-    if (v === "skills") { loadRecipes(); renderFavor(); }
+    if (v === "skills") { loadRecipes(); renderFavor(); loadAhHistory(); }
     if (v === "dungeons") loadDungeons();
     if (v === "talents") { loadAbilities(); renderGearWorn(); }
     if (v === "settings") loadSettings();
@@ -6243,7 +6473,7 @@ details.ab-lv[open] .ab-strip { display: none; }
     db.doc("shared/recipeneeds").onSnapshot((s) => { S.recipeNeeds = s.exists ? s.data() : null; }, () => {});
     db.doc("state/profprefs").onSnapshot((s) => { S.profPrefs = s.exists ? s.data() : null; try { renderProfPlan(); } catch {} }, () => {});
     db.doc("state/gathers").onSnapshot((s) => { S.gathers = s.exists ? s.data() : null; try { renderGather(); } catch {} }, () => {});
-    db.doc("shared/ahprices").onSnapshot((s) => { S.ah = s.exists ? s.data() : null; renderRecipes(); renderMaterials(); }, () => {});
+    db.doc("shared/ahprices").onSnapshot((s) => { S.ah = s.exists ? s.data() : null; renderRecipes(); renderMaterials(); ahHistoryChanged(); }, () => {});
     db.doc("shared/questplan").onSnapshot((s) => { S.plan = s.exists ? s.data() : null; renderQuests(); renderQuestLog(); }, () => {});
     db.doc("state/questlog").onSnapshot((s) => { S.qlog = s.exists ? s.data() : null; renderQuestLog(); renderDash(); }, () => {});
     db.doc("state/quests").onSnapshot((s) => { QD.done = new Set((s.exists && s.data().completed) || []); renderQuests(); renderGear(); }, () => {});

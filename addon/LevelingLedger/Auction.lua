@@ -40,6 +40,8 @@ function ns.ahPrice(id)
   local sh = rawget(_G, "LevelingLedgerShared"); sh = type(sh) == "table" and type(sh.ah) == "table" and sh.ah[id] or nil
   local best = mine and { p = mine.p, n = mine.n, at = mine.at } or nil
   if type(sh) == "table" and tonumber(sh[1]) and (not best or (tonumber(sh[3]) or 0) > (best.at or 0)) then best = { p = tonumber(sh[1]), n = tonumber(sh[2]), at = tonumber(sh[3]) } end
+  -- the usual price: the median of the item's daily lows over the last 14 days the hub saw it (its price history)
+  if best and type(sh) == "table" and tonumber(sh[4]) and tonumber(sh[4]) > 0 then best.usual = tonumber(sh[4]) end
   return best
 end
 local function isReagent(id)
@@ -54,13 +56,14 @@ local function ago(t)
   if d < 1 / 24 then return "just now" elseif d < 1 then return math.floor(d * 24) .. " h ago" elseif d < 2 then return "yesterday" end
   return math.floor(d) .. " days ago"
 end
--- adds the line and returns true when there is one
+-- adds the line and returns true when there is one: crafting reagents, and any item the price history knows (so
+-- you can tell a cheap listing to buy, or a good time to sell)
 function ns.addPriceLine(tt, id)
   if not tt or not id then return false end
-  local ok, reagent = pcall(isReagent, id)
-  if not ok or not reagent then return false end
   local pr = ns.ahPrice(id)
   if not pr or not pr.p or pr.p <= 0 then return false end
+  local ok, reagent = pcall(isReagent, id)
+  if not (ok and reagent) and not pr.usual then return false end
   local each = ns.coins and ns.coins(pr.p) or (pr.p .. "c")
   local info = { (C_Item and C_Item.GetItemInfo or GetItemInfo)(id) }
   local stack = tonumber(info[8]) or 1
@@ -68,6 +71,11 @@ function ns.addPriceLine(tt, id)
   if stack >= 5 then right = right .. ", " .. (ns.coins and ns.coins(pr.p * stack) or (pr.p * stack)) .. " for " .. stack end
   tt:AddLine(" ")
   tt:AddDoubleLine("|cffd9aa5aAuction house|r" .. ((pr.n or 0) > 0 and (" |cff9d9d9d(" .. pr.n .. " listed, " .. ago(pr.at) .. ")|r") or (" |cff9d9d9d(" .. ago(pr.at) .. ")|r")), right, 1, 1, 1, 1, 1, 1)
+  if pr.usual then
+    local r = pr.p / pr.usual
+    local mark = r <= 0.8 and ("|cff40ff40" .. math.floor((1 - r) * 100 + 0.5) .. "% below usual: cheap|r") or r >= 1.2 and ("|cffff8040" .. math.floor((r - 1) * 100 + 0.5) .. "% above usual: a good time to sell|r") or "|cff9d9d9dabout usual|r"
+    tt:AddDoubleLine("  Usually " .. (ns.coins and ns.coins(pr.usual) or (pr.usual .. "c")), mark, 0.8, 0.8, 0.8, 1, 1, 1)
+  end
   return true
 end
 
