@@ -411,120 +411,20 @@ L.execute('''KNOWN_SPELLS = { [1126] = true, [8921] = true, [774] = true, [467] 
 IsPlayerSpell = function(id) return KNOWN_SPELLS[id] or false end''')
 print('level now:', L.eval('UnitLevel("player")'))
 slash_('train list')
-# the spellbook tab: a spellbook with three category tabs; ours joins them, its page covers the spells
-L.execute('''CreateFrame("Frame", "SpellBookFrame"); CreateFrame("Frame", "SpellBookSpellIconsFrame", SpellBookFrame)
-for i = 1, 3 do CreateFrame("CheckButton", "SpellBookSkillLineTab" .. i, SpellBookFrame) end''')
-fire('ADDON_LOADED', 'Blizzard_SpellBook')
-L.execute('SpellBookFrame.hooks.OnShow(SpellBookFrame)')
-_tab, _page = L.globals().LevelingLedgerTrainingTab, L.globals().LevelingLedgerTrainingPage
-print('spellbook tab:', bool(_tab), '| anchored to', _tab.point[1] if _tab and _tab.point else None, L.eval('LevelingLedgerTrainingTab.point[2] == SpellBookSkillLineTab3'), '| badge:', _tab.count.text, '| page shown:', _page.shown)
-_tab.scripts.OnClick(_tab)
-print('after clicking the tab: page shown', _page.shown, '| checked', _tab.checked)
+# the window (/ledger train): the groups and spells
+slash_('train'); _tw = L.globals().LevelingLedgerTraining; print('window shown:', _tw.shown)
 _rowsf = 'function() local t = {} for _, fr in ipairs(FRAMES) do if type(fr.name) == "table" and fr.shown and type(fr.item) == "table" then t[#t + 1] = (fr.name.text or "") .. " | " .. (fr.rank.text or "") .. " | " .. (fr.right.text or "") end end return t end'
 import re as _re
 _clean = lambda r: _re.sub(r'\|c[0-9a-f]{8}|\|r|\|T[^|]*\|t ', '', r)
 for r in list(L.eval(_rowsf)().values())[:18]: print('   ', _clean(r))
-L.execute('SpellBookSkillLineTab1.hooks.OnClick(SpellBookSkillLineTab1)')
-print('after clicking a spellbook tab: page shown', _page.shown, '| checked', _tab.checked)
-_tab.scripts.OnClick(_tab); L.execute('SpellBookFrame.hooks.OnHide(SpellBookFrame)'); print('after closing the spellbook: page shown', _page.shown)
-L.execute('SpellBookFrame.hooks.OnShow(SpellBookFrame)'); print('spellbook opened again on our tab: page shown', _page.shown)
-# WoW Forever's spellbook: no SpellBookSkillLineTab names; a row of unnamed square tabs under the title, close and
-# maximise buttons at the top right, the parchment page below. Ours goes after the last tab, the page over the parchment.
-L.execute('''for i = 1, 3 do SpellBookSkillLineTab1.shown = false; _G["SpellBookSkillLineTab" .. i].shown = false end
-SpellBookFrame.geo = { 100, 900, 800, 600 }
-local close = CreateFrame("Button", nil, SpellBookFrame); close.geo = { 870, 898, 24, 24 }
-local max = CreateFrame("Button", nil, SpellBookFrame); max.geo = { 846, 898, 24, 24 }
-local bar = CreateFrame("Frame", nil, SpellBookFrame); bar.geo = { 110, 850, 300, 50 }
-FTABS = {}
-for i = 1, 4 do local t = CreateFrame("CheckButton", nil, bar); t.geo = { 120 + (i - 1) * 46, 846, 40, 40 }
-  local border = { shown = true, IsObjectType = function(_, k) return k == "Texture" end, IsShown = function() return true end, GetDrawLayer = function() return "BORDER", 1 end,
-    GetAtlas = function() return "spellbook-tab-border" end, GetWidth = function() return 44 end, GetHeight = function() return 44 end,
-    GetLeft = function() return t.geo[1] - 2 end, GetTop = function() return t.geo[2] + 2 end, GetBlendMode = function() return "BLEND" end }
-  t.regions = { border }; FTABS[i] = t end
-PARCH = CreateFrame("Frame", nil, SpellBookFrame); PARCH.geo = { 110, 795, 780, 480 }
-PARCH.regions = { { IsObjectType = function(_, k) return k == "Texture" end, IsShown = function() return true end, GetAtlas = function() return "spellbook-parchment" end,
-  GetWidth = function() return 780 end, GetHeight = function() return 480 end } }
-SpellBookSpellIconsFrame.shown = false''')
-L.execute('SpellBookFrame.hooks.OnShow(SpellBookFrame)')
-print('Forever spellbook: tab after the 4th tab', L.eval('LevelingLedgerTrainingTab.point[1] == "LEFT" and LevelingLedgerTrainingTab.point[2] == FTABS[4] and LevelingLedgerTrainingTab.point[3]'), 'gap', L.eval('LevelingLedgerTrainingTab.point[4]'),
-      '| dressed like them', L.eval('LevelingLedgerTrainingTab.icon ~= nil and #(LevelingLedgerDB.errors or {}) == 0'), '| page on the parchment', L.eval('LevelingLedgerTrainingPage.point[2] == PARCH'), '| errors', L.eval('#(LevelingLedgerDB.errors or {})'))
-# the same on a 4K screen at a small UI scale (the user's): tabs 22 wide, 27 under the top of a 330x420 window; and /ledger train debug
-L.execute('''SpellBookFrame.geo = { 100, 900, 330, 420 }
-for i = 1, 4 do FTABS[i].geo = { 130 + (i - 1) * 25, 873, 22, 22 } end
-PARCH.geo = { 105, 840, 320, 410 }''')
-L.execute('SpellBookFrame.hooks.OnShow(SpellBookFrame)')
-print('Forever spellbook, small UI scale: after the 4th tab', L.eval('LevelingLedgerTrainingTab.point[2] == FTABS[4]'), '| page on the parchment', L.eval('LevelingLedgerTrainingPage.point[2] == PARCH'), '| errors', L.eval('#(LevelingLedgerDB.errors or {})'))
-# WoW Forever's real spellbook (from /ledger train debug in game): PlayerSpellsFrame 369x461 holds SpellBookFrame, whose
-# CategoryTabSystem has four 28x20 tabs at +45, +74, +102, +131 and 26 down; the spells are in PagedSpellsFrame
-L.execute('''PlayerSpellsFrame = CreateFrame("Frame", nil, UIParent); PlayerSpellsFrame.geo = { 100, 900, 369, 461 }
-PlayerSpellsFrame.SpellBookFrame = SpellBookFrame; SpellBookFrame.geo = { 100, 900, 369, 461 }
-local ts = CreateFrame("Frame", nil, SpellBookFrame); ts.geo = { 140, 874, 120, 20 }; SpellBookFrame.CategoryTabSystem = ts
-TS_TABS = {}
-for i, x in ipairs({ 45, 74, 102, 131 }) do local t = CreateFrame("Button", nil, ts); t.geo = { 100 + x, 874, 28, 20 }
-  t.regions = { { IsObjectType = function(_, k) return k == "Texture" end, IsShown = function() return true end, GetAtlas = function() return nil end,
-    GetTexture = function() return 136096 end, GetWidth = function() return 26 end, GetHeight = function() return 26 end, GetLeft = function() return t.geo[1] + 1 end,
-    GetTop = function() return t.geo[2] + 3 end, GetTexCoord = function() return 0.08, 0.92, 0.08, 0.92 end, GetDrawLayer = function() return "ARTWORK", 0 end } }
-  TS_TABS[i] = t end
-ts.tabs = TS_TABS
-SpellBookFrame.PagedSpellsFrame = CreateFrame("Frame", nil, SpellBookFrame); SpellBookFrame.PagedSpellsFrame.geo = { 115, 830, 340, 400 }''')
-L.execute('SpellBookFrame.hooks.OnShow(SpellBookFrame)')
-print('Forever PlayerSpellsFrame: after the 4th category tab', L.eval('LevelingLedgerTrainingTab.point[1] == "LEFT" and LevelingLedgerTrainingTab.point[2] == TS_TABS[4]'), 'gap', L.eval('LevelingLedgerTrainingTab.point[4]'),
-      '| page on PagedSpellsFrame', L.eval('LevelingLedgerTrainingPage.point[2] == SpellBookFrame.PagedSpellsFrame'), '| errors', L.eval('#(LevelingLedgerDB.errors or {})'))
-slash_('train debug')
-# the spellbook's page as Forever draws it: a "General" heading over a divider, spells two to a row (an icon in a border
-# with a mask, the name and "Passive" beside it), "Page 1/1" and two arrows. Ours takes its fonts, divider, icon frame
-# and arrows.
-L.execute('''function REG(kind, t)
-  local r = {}
-  r.GetObjectType = function() return kind end
-  r.IsObjectType = function(_, k) return k == kind end
-  r.IsShown = function() return true end
-  r.GetLeft = function() return t.geo[1] end; r.GetTop = function() return t.geo[2] end
-  r.GetWidth = function() return t.geo[3] end; r.GetHeight = function() return t.geo[4] end
-  r.GetRight = function() return t.geo[1] + t.geo[3] end; r.GetBottom = function() return t.geo[2] - t.geo[4] end
-  r.GetAtlas = function() return t.atlas end; r.GetTexture = function() return t.tex end
-  r.GetTexCoord = function() return 0, 1, 0, 1 end; r.GetDrawLayer = function() return t.layer or "ARTWORK", 0 end
-  r.GetVertexColor = function() return 1, 1, 1, 1 end; r.GetBlendMode = function() return "BLEND" end; r.GetAlpha = function() return 1 end
-  r.GetFont = function() if t.font then return t.font[1], t.font[2], "" end end
-  r.GetTextColor = function() return 0.1, 0.08, 0.05, 1 end; r.GetShadowColor = function() return 0, 0, 0, 0 end; r.GetShadowOffset = function() return 0, 0 end
-  r.GetText = function() return t.text end
-  return r
-end
-local P = SpellBookFrame.PagedSpellsFrame
-P.regions = { REG("FontString", { geo = { 145, 815, 120, 24 }, font = { "Fonts\\\\MORPHEUS.TTF", 24 }, text = "General" }),
-  REG("Texture", { geo = { 140, 786, 280, 6 }, atlas = "spellbook-divider" }),
-  REG("FontString", { geo = { 300, 445, 50, 12 }, font = { "Fonts\\\\FRIZQT__.TTF", 12 }, text = "Page 1/1" }) }
-for _, xy in ipairs({ { 140, 770 }, { 290, 770 }, { 140, 726 }, { 290, 726 } }) do
-  local x, y = xy[1], xy[2]
-  local e = CreateFrame("Frame", nil, P); e.geo = { x, y, 140, 30 }
-  e.regions = { REG("FontString", { geo = { x + 30, y, 80, 14 }, font = { "Fonts\\\\FRIZQT__.TTF", 13 }, text = "Attack" }),
-    REG("FontString", { geo = { x + 30, y - 15, 60, 10 }, font = { "Fonts\\\\FRIZQT__.TTF", 10 }, text = "Passive" }) }
-  local b = CreateFrame("Button", nil, e); b.geo = { x, y, 26, 26 }
-  b.regions = { REG("Texture", { geo = { x, y, 26, 26 }, tex = 132147 }), REG("Texture", { geo = { x - 4, y + 4, 34, 34 }, atlas = "spellbook-icon-border", layer = "OVERLAY" }),
-    REG("MaskTexture", { geo = { x, y, 26, 26 }, atlas = "spellbook-icon-mask" }) }
-end
-for i, x in ipairs({ 360, 385 }) do
-  local b = CreateFrame("Button", nil, P); b.geo = { x, 448, 20, 20 }
-  local n = REG("Texture", { geo = { x, 448, 20, 20 }, atlas = i == 1 and "spellbook-prev" or "spellbook-next" })
-  b.GetNormalTexture = function() return n end
-end''')
-L.execute('SpellBookFrame.hooks.OnShow(SpellBookFrame)')
-_cell = L.eval('function() for _, fr in ipairs(FRAMES) do if type(fr.holder) == "table" and fr.shown and type(fr.item) == "table" and fr.item.id then return fr end end end')()
-_head = L.eval('function() for _, fr in ipairs(FRAMES) do if type(fr.div) == "table" and fr.shown and type(fr.item) == "table" and fr.item.head then return fr end end end')()
-_atl = lambda fr: sorted(str(t.atlas) for t in (L.eval('function(f) return rawget(f, "texs") or {} end')(fr) or {}).values() if L.eval('function(t) return rawget(t, "atlas") end')(t))
-print('spellbook look copied: heading font', list(_head.name.font.values()) if _head.name.font else None, '| divider', _head.div.atlas,
-      '| spell name font', list(_cell.name.font.values()) if _cell.name.font else None, '| icon frame', _atl(_cell.holder), '| icon masked', bool(L.eval('function(c) return rawget(c.holder.icon, "masks") ~= nil end')(_cell)),
-      '| arrows', L.eval('function() local t = {} for _, fr in ipairs(FRAMES) do local n = rawget(fr, "normal") if type(n) == "table" and rawget(n, "atlas") then t[#t + 1] = n.atlas end end return table.concat(t, ",") end')(),
-      '| errors', L.eval('#(LevelingLedgerDB.errors or {})'))
-# folding, shift-click linking, ignore and take back (on the spellbook page)
+# folding, shift-click linking, ignore and take back (in the window)
 _hdr = L.eval('function() for _, fr in ipairs(FRAMES) do if type(fr.name) == "table" and fr.shown and type(fr.item) == "table" and fr.item.head and fr.item.head.key == "now" then return fr end end end')()
 _hdr.scripts.OnClick(_hdr, 'LeftButton'); print('folded:', [_clean(r) for r in list(L.eval(_rowsf)().values())][:2]); _hdr.scripts.OnClick(_hdr, 'LeftButton')
 _first = L.eval('function() for _, fr in ipairs(FRAMES) do if type(fr.name) == "table" and fr.shown and type(fr.item) == "table" and fr.item.id and fr.item.group == "now" then return fr end end end')()
 L.execute('LINKED = nil; ChatEdit_InsertLink = function(l) LINKED = l end; GetSpellLink = function(id) return "|cff71d5ff|Hspell:" .. id .. "|h[spell]|h|r" end; SHIFT = true; IsShiftKeyDown = function() return SHIFT end')
 _first.scripts.OnClick(_first, 'LeftButton'); print('shift-click linked:', L.eval('LINKED')); L.execute('SHIFT = false')
-_first.scripts.OnClick(_first, 'RightButton'); print('ignored:', list(L.eval('LevelingLedgerDB.trainIgnore').keys()), '| badge now', _tab.count.text)
-# the window (/ledger train) shows the same list
-slash_('train'); _tw = L.globals().LevelingLedgerTraining; print('window:', _tw.shown, '|', _clean(L.eval('function() for _, fr in ipairs(FRAMES) do if type(fr.name) == "table" and fr.shown and type(fr.item) == "table" and fr.item.head then return fr.name.text end end end')()))
+_first.scripts.OnClick(_first, 'RightButton'); print('ignored:', list(L.eval('LevelingLedgerDB.trainIgnore').keys()))
+slash_('train'); print('window closed again:', not _tw.shown)
 slash_('train reset'); print('after reset:', len(list(L.eval('LevelingLedgerDB.trainIgnore').keys())), 'ignored')
 L.execute('TradeSkillFrame_SetSelection(3)')
 helper = L.eval('function() for _, fr in ipairs(FRAMES) do if fr.fonts and fr.fonts[1] and fr.fonts[1].text and fr.fonts[1].text:find("alts\' materials") then return fr.fonts[1].text end end end')()
