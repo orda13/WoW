@@ -7,6 +7,48 @@ local MAX = 6000
 
 local function now() return time() end
 local seen = {}   -- this scan: itemID -> { p, n, t } (lowest price, total listed, price tiers: copper each -> how many)
+-- Random-suffix gear ("Fortified Leggings of the Monkey"): the same item id sells for very different prices by suffix,
+-- so those listings are also kept by item and suffix in LevelingLedgerDB.ahs = { ["itemID:suffixID"] = { p, n, at,
+-- nm = "of the Monkey" } }, with what the item is in LevelingLedgerDB.ahinfo = { [itemID] = { n = name, q = quality,
+-- rl = required level, k = "Armor"/"Weapon", t = "Mail"/"One-Handed Swords", loc = "INVTYPE_LEGS", sell = vendor
+-- price } }, for the page's "what sells best" by armor and weapon type.
+local seenS = {}  -- this scan: "itemID:suffixID" -> { p, n, nm }
+local function suffixOf(link)
+  if type(link) ~= "string" then return nil end
+  local id, rest = link:match("item:(%d+):(.-)|h")
+  if not id then return nil end
+  local f = {}
+  for v in (rest .. ":"):gmatch("([^:]*):") do f[#f + 1] = v end
+  local suf = tonumber(f[6] or "") -- enchant, 4 gems, then the random suffix
+  if not suf or suf == 0 then return nil end
+  return tonumber(id), suf, link:match("%[(.-)%]")
+end
+local function itemInfo(id)
+  local get = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  if not get then return nil end
+  local ok, name, _, q, _, rl, kind, sub, _, loc, _, sell, classID = pcall(get, id)
+  if not ok or not name then return nil end
+  return { n = name, q = q, rl = rl, k = kind, t = sub, loc = loc, sell = sell, c = classID }
+end
+local function noteSuffix(link, each, n)
+  local id, suf, full = suffixOf(link)
+  each, n = tonumber(each), tonumber(n) or 1
+  if not id or not each or each <= 0 then return end
+  local key = id .. ":" .. suf
+  local s = seenS[key]
+  if not s then
+    local db = ns.db and ns.db()
+    local info = db and db.ahinfo and db.ahinfo[id]
+    if not info then info = itemInfo(id); if info and db then db.ahinfo = db.ahinfo or {}; db.ahinfo[id] = { n = info.n, q = info.q, rl = info.rl, k = info.k, t = info.t, loc = info.loc, sell = info.sell } end end
+    -- the suffix's name: the listing's name past the item's own ("of the Monkey"), else from its last " of "
+    local nm
+    if full and info and info.n and full:sub(1, #info.n) == info.n then nm = full:sub(#info.n + 2) end
+    if (not nm or nm == "") and full then nm = full:match(".* (of .+)$") end
+    s = { p = each, n = 0, nm = nm }; seenS[key] = s
+  end
+  if each < s.p then s.p = each end
+  s.n = s.n + n
+end
 -- summary: a browse row (lowest price and total listed only), which isn't a price tier of its own
 local function note(id, each, n, summary)
   id, each, n = tonumber(id), tonumber(each), tonumber(n) or 1
@@ -60,6 +102,17 @@ end
 -- you can tell a cheap listing to buy, or a good time to sell)
 function ns.addPriceLine(tt, id)
   if not tt or not id then return false end
+  -- random-suffix gear: the suffix's own price when this account has seen it listed
+  local link
+  if tt.GetItem then local ok, _, l = pcall(tt.GetItem, tt); if ok then link = l end end
+  local sid, suf = suffixOf(link)
+  local db = ns.db and ns.db()
+  local sp = sid == id and db and db.ahs and db.ahs[sid .. ":" .. suf]
+  if sp and sp.p and sp.p > 0 then
+    tt:AddLine(" ")
+    tt:AddDoubleLine("|cffd9aa5aAuction house|r |cff9d9d9d(" .. (sp.nm or "this suffix") .. ", " .. (sp.n or 0) .. " listed, " .. ago(sp.at) .. ")|r", (ns.coins and ns.coins(sp.p) or (sp.p .. "c")), 1, 1, 1, 1, 1, 1)
+    return true
+  end
   local pr = ns.ahPrice(id)
   if not pr or not pr.p or pr.p <= 0 then return false end
   local ok, reagent = pcall(isReagent, id)
@@ -69,8 +122,16 @@ function ns.addPriceLine(tt, id)
   local stack = tonumber(info[8]) or 1
   local right = each .. " each"
   if stack >= 5 then right = right .. ", " .. (ns.coins and ns.coins(pr.p * stack) or (pr.p * stack)) .. " for " .. stack end
+  -- what the ones you have sell for: this character's bags, bank and reagent bank
+  local have = 0
+  if C_Item and C_Item.GetItemCount then local ok, c = pcall(C_Item.GetItemCount, id, true, false, true); if ok then have = tonumber(c) or 0 end
+  elseif GetItemCount then local ok, c = pcall(GetItemCount, id, true, false, true); if ok then have = tonumber(c) or 0 end end
   tt:AddLine(" ")
   tt:AddDoubleLine("|cffd9aa5aAuction house|r" .. ((pr.n or 0) > 0 and (" |cff9d9d9d(" .. pr.n .. " listed, " .. ago(pr.at) .. ")|r") or (" |cff9d9d9d(" .. ago(pr.at) .. ")|r")), right, 1, 1, 1, 1, 1, 1)
+  if have > 1 then
+    local after = math.floor(pr.p * have * 0.95)
+    tt:AddDoubleLine("  Your " .. have, (ns.coins and ns.coins(pr.p * have) or (pr.p * have)) .. " |cff9d9d9d(" .. (ns.coins and ns.coins(after) or after) .. " after the cut)|r", 0.8, 0.8, 0.8, 1, 1, 1)
+  end
   if pr.usual then
     local r = pr.p / pr.usual
     local mark = r <= 0.8 and ("|cff40ff40" .. math.floor((1 - r) * 100 + 0.5) .. "% below usual: cheap|r") or r >= 1.2 and ("|cffff8040" .. math.floor((r - 1) * 100 + 0.5) .. "% above usual: a good time to sell|r") or "|cff9d9d9dabout usual|r"
@@ -85,6 +146,14 @@ local function flush()
   local t, count = now(), 0
   for id, s in pairs(seen) do db.ah[id] = { p = math.floor(s.p), n = s.n, at = t, l = ladder(s.t) } end
   seen = {}
+  if next(seenS) then
+    db.ahs = db.ahs or {}
+    for key, s in pairs(seenS) do db.ahs[key] = { p = math.floor(s.p), n = s.n, at = t, nm = s.nm } end
+    seenS = {}
+    local cnt, list = 0, {}
+    for key, v in pairs(db.ahs) do cnt = cnt + 1; list[#list + 1] = { k = key, at = v.at or 0 } end
+    if cnt > MAX then table.sort(list, function(a, b) return a.at < b.at end); for i = 1, cnt - MAX do db.ahs[list[i].k] = nil end end
+  end
   -- keep the newest MAX items
   for _ in pairs(db.ah) do count = count + 1 end
   if count > MAX then
@@ -103,8 +172,11 @@ local function classicList()
   for i = 1, n do
     local r = { pcall(GetAuctionItemInfo, "list", i) }
     if r[1] then
-      local count, buyout, itemID = r[4], r[11], r[18]
-      if buyout and buyout > 0 and (count or 0) > 0 then note(itemID, buyout / count, count) end
+      local count, buyout, itemID, quality = r[4], r[11], r[18], r[5]
+      if buyout and buyout > 0 and (count or 0) > 0 then
+        note(itemID, buyout / count, count)
+        if (quality or 0) >= 2 and GetAuctionItemLink then noteSuffix(call(GetAuctionItemLink, "list", i), buyout / count, count) end
+      end
     end
   end
   flush()
@@ -131,7 +203,10 @@ local function items(itemKey)
   if not AH or type(itemKey) ~= "table" then return end
   for i = 1, call(AH.GetNumItemSearchResults, itemKey) or 0 do
     local r = call(AH.GetItemSearchResultInfo, itemKey, i)
-    if r and r.buyoutAmount and r.buyoutAmount > 0 then note(itemKey.itemID, r.buyoutAmount / math.max(1, r.quantity or 1), r.quantity) end
+    if r and r.buyoutAmount and r.buyoutAmount > 0 then
+      note(itemKey.itemID, r.buyoutAmount / math.max(1, r.quantity or 1), r.quantity)
+      if r.itemLink then noteSuffix(r.itemLink, r.buyoutAmount / math.max(1, r.quantity or 1), r.quantity) end
+    end
   end
   flush()
 end
@@ -154,8 +229,8 @@ local function readAll(n, first, get)
   reader:SetScript("OnUpdate", function(self)
     local stop = math.min(last, i + CHUNK - 1)
     for k = i, stop do
-      local id, buyout, count = get(k)
-      if id and buyout and buyout > 0 and (count or 0) > 0 then note(id, buyout / count, count) end
+      local id, buyout, count, link = get(k)
+      if id and buyout and buyout > 0 and (count or 0) > 0 then note(id, buyout / count, count); if link then noteSuffix(link, buyout / count, count) end end
     end
     i = stop + 1
     setStatus("Reading " .. (i - first) .. " / " .. n .. "...")
@@ -200,7 +275,8 @@ local function onReplicate()
   local n = call(AH.GetNumReplicateItems) or 0
   readAll(n, 0, function(k)
     local r = { pcall(AH.GetReplicateItemInfo, k) }
-    if r[1] then return r[18], r[11], r[4] end -- itemID, buyout, count
+    -- itemID, buyout, count; and for green or better, the link (its random suffix)
+    if r[1] then return r[18], r[11], r[4], (r[5] or 0) >= 2 and call(AH.GetReplicateItemLink, k) or nil end
   end)
 end
 local function onClassicAll()
@@ -208,7 +284,7 @@ local function onClassicAll()
   local n = call(GetNumAuctionItems, "list") or 0
   readAll(n, 1, function(k)
     local r = { pcall(GetAuctionItemInfo, "list", k) }
-    if r[1] then return r[18], r[11], r[4] end
+    if r[1] then return r[18], r[11], r[4], (r[5] or 0) >= 2 and GetAuctionItemLink and call(GetAuctionItemLink, "list", k) or nil end
   end)
 end
 -- The button, on whichever auction window this client has (created once, when it first opens)

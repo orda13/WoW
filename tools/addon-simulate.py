@@ -215,7 +215,13 @@ C_AuctionHouse = { GetBrowseResults = function() return { { itemKey = { itemID =
 -- full scan, newer style: 3,200 listings of 2 items (read in chunks), indexes from 0
 C_AuctionHouse.ReplicateItems = function() FRAME_FIRE("REPLICATE_ITEM_LIST_UPDATE") end
 C_AuctionHouse.GetNumReplicateItems = function() return 3200 end
-C_AuctionHouse.GetReplicateItemInfo = function(k) local id = (k % 2 == 0) and 2449 or 2450; return "x", 0, 4, 1, true, 1, "", 1, 1, 400 + k, 0, false, nil, "x", nil, 0, id, true end
+C_AuctionHouse.GetReplicateItemInfo = function(k)
+  -- every 400th listing is a green with a random suffix (Fortified Leggings of the Monkey / of the Eagle)
+  if k % 400 == 1 then return "Fortified Leggings", 0, 1, 2, true, 30, "", 1, 1, 50000 + k, 0, false, nil, "x", nil, 0, 15212, true end
+  local id = (k % 2 == 0) and 2449 or 2450; return "x", 0, 4, 1, true, 1, "", 1, 1, 400 + k, 0, false, nil, "x", nil, 0, id, true end
+C_AuctionHouse.GetReplicateItemLink = function(k)
+  if k % 800 == 1 then return "|cff1eff00|Hitem:15212::::::1018::30:::::|h[Fortified Leggings of the Monkey]|h|r" end
+  return "|cff1eff00|Hitem:15212::::::1019::30:::::|h[Fortified Leggings of the Eagle]|h|r" end
 -- full scan, classic style
 function CanSendAuctionQuery() return true, true end
 function QueryAuctionItems(text, a, b, page, u, q, getAll) if getAll then FRAME_FIRE("AUCTION_ITEM_LIST_UPDATE") end end
@@ -369,6 +375,7 @@ LevelingLedgerDB.ah[2447] = { p = 95, n = 40, at = T - 3600 * 30 }
 LevelingLedgerDB.ah[2450] = { p = 300, n = 3, at = T - 86400 * 9 }
 LevelingLedgerShared = LevelingLedgerShared or {}; LevelingLedgerShared.ah = { [2450] = { 182, 12, T - 7200, 260 } }
 GetCoinTextureString = function(c) local g, s2, cp = math.floor(c / 10000), math.floor(c / 100) % 100, c % 100; return (g > 0 and (g .. "g ") or "") .. (s2 > 0 and (s2 .. "s ") or "") .. cp .. "c" end''')
+L.execute('_GIC = GetItemCount; GetItemCount = function(id) if id == 2447 then return 14 end return _GIC(id) end')
 L.execute('GameTooltip:SetItem("Peacebloom", "|cffffffff|Hitem:2447::::::::13:::::|h[Peacebloom]|h|r")')
 print('tooltip for Peacebloom:', list(L.globals().GameTooltip.lines.values()))
 L.execute('GameTooltip:SetItem("Briarthorn", "|cffffffff|Hitem:2450::::::::13:::::|h[Briarthorn]|h|r")')
@@ -464,6 +471,7 @@ print('Reload now is a secure /reload:', L.eval('function() return LevelingLedge
 # the window doesn't exist yet when the game says the auction house opened (it loads on first use): no button yet,
 # then the window's add-on finishes loading and the button is made; /ledger scan does the same as the button
 L.execute('_AH_BUTTONS = 0; local cf = CreateFrame; CreateFrame = function(kind, name, parent, ...) local f = cf(kind, name, parent, ...); if kind == "Button" and parent and parent == rawget(_G, "AuctionHouseFrame") then _AH_BUTTONS = _AH_BUTTONS + 1 end; return f end')
+L.execute('_GII3 = GetItemInfo; GetItemInfo = function(l) local id = tonumber(tostring(l):match("item:(%d+)") or l); if id == 15212 then return "Fortified Leggings", nil, 2, 30, 25, "Armor", "Mail", 1, "INVTYPE_LEGS", 0, 1850, 4, 3 end return _GII3(l) end')
 slash('scan'); fire('AUCTION_HOUSE_SHOW')
 print('auction window not loaded yet, buttons:', L.eval('_AH_BUTTONS'))
 L.execute('CreateFrame("Frame", "AuctionHouseFrame")'); fire('ADDON_LOADED', 'Blizzard_AuctionHouseUI'); fire('AUCTION_HOUSE_SHOW')
@@ -472,6 +480,7 @@ slash('scan')
 for _ in range(4): tick()
 ah = L.globals().LevelingLedgerDB.ah
 print('full scan (newer):', {k: dict(ah[k]) for k in (2449, 2450)})
+print('random suffixes:', {k: dict(v) for k, v in L.globals().LevelingLedgerDB.ahs.items()}, '| item:', dict(L.globals().LevelingLedgerDB.ahinfo[15212]) if L.globals().LevelingLedgerDB.ahinfo else None)
 L.execute('LL_NS.ahScan()')   # too soon
 L.execute('LevelingLedgerDB.ahScanAt = 0; C_AuctionHouse.ReplicateItems = nil; AHLIST = { { "Earthroot", 10, 900, 2449 } }; LL_NS.ahScan()'); tick()
 print('full scan (classic):', dict(L.globals().LevelingLedgerDB.ah[2449]))

@@ -48,10 +48,10 @@ const PORT = config.port || 8787;
 const dataDir = config.dataDir ? path.resolve(APP, config.dataDir) : path.join(APP, "data");
 const store = new Store(path.join(dataDir, "store.json"), path.join(dataDir, "seed.json"));
 const ahHistory = require("./lib/ahhistory");
-ahHistory.init(dataDir); // auction price history, pooled like shared/ahprices (data/ahhistory.json)
+ahHistory.init(dataDir, path.join(dataDir, "backups")); // auction price history, pooled like shared/ahprices (data/ahhistory.json)
 
 // ---------- daily backups (data/backups, last 14 days by default) ----------
-const backups = startBackups({ store, dir: path.join(dataDir, "backups"), keepDays: () => config.backupDays || 14, log });
+const backups = startBackups({ store, dir: path.join(dataDir, "backups"), keepDays: () => config.backupDays || 14, log, history: ahHistory });
 
 // ---------- page ----------
 let pageCache = null, pageMtime = 0;

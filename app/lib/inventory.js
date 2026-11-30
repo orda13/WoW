@@ -91,6 +91,25 @@ function mergeInventories(store, data, file) {
     }
     if (n) store.set("shared/ahprices", { items, updatedAt: Date.now() });
   }
+  // random-suffix gear: prices by item and suffix go into the price history ("15212:1018"); what each item is (type,
+  // slot, required level, vendor price) and each suffix's name into shared/ahmeta, pooled like the prices
+  if (data.ahs && typeof data.ahs === "object") {
+    const meta = store.get("shared/ahmeta") || {}; const items = { ...(meta.items || {}) }, suffixes = { ...(meta.suffixes || {}) };
+    let changed2 = false;
+    for (const [key, v] of Object.entries(data.ahs)) {
+      const m = /^(\d{1,9}):(-?\d{1,6})$/.exec(key);
+      if (!m || !v || !(v.p > 0)) continue;
+      history.record(key, v.p, v.n, (v.at || 0) * 1000);
+      const nm = typeof v.nm === "string" ? v.nm.slice(0, 60) : "";
+      if (nm && suffixes[m[2]] !== nm) { suffixes[m[2]] = nm; changed2 = true; }
+    }
+    for (const [id, it] of Object.entries(data.ahinfo || {})) {
+      if (!/^\d{1,9}$/.test(id) || !it || typeof it !== "object") continue;
+      const row = { n: String(it.n || "").slice(0, 80), q: Number(it.q) || 0, rl: Number(it.rl) || 0, k: String(it.k || "").slice(0, 30), t: String(it.t || "").slice(0, 40), loc: String(it.loc || "").slice(0, 30), sell: Number(it.sell) || 0 };
+      if (JSON.stringify(items[id]) !== JSON.stringify(row)) { items[id] = row; changed2 = true; }
+    }
+    if (changed2) store.set("shared/ahmeta", { items, suffixes, updatedAt: Date.now() });
+  }
   // item names and qualities the add-on has seen
   if (data.items) {
     const items = { ...((store.get("shared/items") || {}).items || {}) };

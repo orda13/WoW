@@ -466,6 +466,8 @@ table.gbest tr.on td { font-weight: 700; }
 .pp-where-box { margin: 4px 0 8px; }
 .mk-head { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; margin-bottom: 8px; }
 .mk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.mk-wide { grid-column: 1 / -1; }
+.mk-wide .label { display: block; margin: 8px 0 2px; }
 @media (max-width: 1100px) { .mk-grid { grid-template-columns: minmax(0, 1fr); } }
 .mk-box h3 { font-family: var(--display); font-size: .95rem; margin: 4px 0 6px; }
 .mk-box table.rep tr.mk-row { cursor: pointer; } .mk-box table.rep tr.mk-row:hover td { background: var(--surface-2); }
@@ -479,6 +481,7 @@ table.gbest tr.on td { font-weight: 700; }
 .mk-key i.dash { border-top: 1px dashed var(--muted); }
 .mk-pick { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0 8px; }
 .mk-pick input { min-width: 260px; }
+.mk-pick select { width: auto; min-width: 0; flex: 0 0 auto; }
 .pp-profit { margin: 6px 0 10px; } .pp-profit td { vertical-align: top; } .pp-profit-sub { display: block; margin-top: 8px; }
 .rep-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 8px; }
 table.rep { border-collapse: collapse; width: 100%; font-size: .88rem; }
@@ -1413,7 +1416,7 @@ details.ab-lv[open] .ab-strip { display: none; }
 
   <section class="panel" id="marketPanel" data-view="skills">
     <header><h2>Auction house market</h2></header>
-    <p class="hint">Every auction price the add-on sees (your scans and everyone's on this hub) is kept as each item's lowest and highest price per day, for 120 days. An item's usual price is the median of its daily lows over the 14 days it was seen before the newest one, once it's been seen on 3 days. Buy low: items listed at least 20% under their usual price lately, with what you'd make reselling one at the usual price after the auction house's 5% cut. Sell now: things your characters hold that sell at least 15% above usual. The weekday chart shows how far the whole market's prices run above or below usual on each day of the week, from every item seen on 5 days or more. Pick any item, or click a row, to see its prices day by day. Scan the auction house often (/ledger scan): the more days, the better these get.</p>
+    <p class="hint">Every auction price the add-on sees (your scans and everyone's on this hub) is kept as each item's lowest and highest price per day, for 120 days. An item's usual price is the median of its daily lows over the 14 days it was seen before the newest one, once it's been seen on 3 days. Buy low: items listed at least 20% under their usual price lately, with what you'd make reselling one at the usual price after the auction house's 5% cut. Sell now: things your characters hold that sell at least 15% above usual. The weekday chart shows how far the whole market's prices run above or below usual on each day of the week, from every item seen on 5 days or more. Pick any item, or click a row, to see its prices day by day. Green gear: random-suffix pieces ("of the Monkey") are priced by item and suffix, grouped by armor or weapon type and by suffix at a level range, with what listing them gains over selling to a vendor. Scan the auction house often (/ledger scan): the more days, the better these get. The history is copied into each daily backup.</p>
     <div id="market"><p class="empty">Loading price history…</p></div>
   </section>
 
@@ -4238,7 +4241,10 @@ details.ab-lv[open] .ab-strip { display: none; }
     }
     return t;
   }
-  const itemLink = (id) => { const it = invItemName(id); return whA("item", id, it.n, "who q" + (it.q ?? 1)); };
+  // an item, or an item with a random suffix ("15212:1018")
+  const sufName = (key) => { const m = /^(\d+):(-?\d+)$/.exec(String(key)); if (!m) return null; const mt = S.ahmeta || {}; const it = (mt.items || {})[m[1]]; return { id: m[1], n: `${it ? it.n : invItemName(m[1]).n}${(mt.suffixes || {})[m[2]] ? " " + mt.suffixes[m[2]] : ""}`, q: it ? it.q : 2 }; };
+  const keyName = (key) => (sufName(key) || invItemName(key)).n;
+  const itemLink = (id) => { const sn = sufName(id); if (sn) return whA("item", sn.id, sn.n, "who q" + (sn.q || 2)); const it = invItemName(id); return whA("item", id, it.n, "who q" + (it.q ?? 1)); };
   // the whole market by weekday: bars above or below usual (blue cheaper, orange dearer), with a hover note
   function weekdayChart(ix) {
     const W = 420, H = 150, top = 14, bottom = 22, mid = top + (H - top - bottom) / 2;
@@ -4273,7 +4279,7 @@ details.ab-lv[open] .ab-strip { display: none; }
     const X = (d) => L + (d - x0) / (x1 - x0) * (W - L - R), Y = (p) => T + (1 - (p - y0) / (y1 - y0)) * (H - T - B);
     const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("role", "img");
-    svg.setAttribute("aria-label", `${invItemName(id).n}: daily lowest price over ${rows.length} days`);
+    svg.setAttribute("aria-label", `${keyName(id)}: daily lowest price over ${rows.length} days`);
     const add = (tag, at, text, parent = svg) => { const e = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(at)) e.setAttribute(k, v); if (text != null) e.textContent = text; parent.append(e); return e; };
     for (let i = 0; i <= 3; i++) { const p = y0 + (y1 - y0) * i / 3; add("line", { x1: L, x2: W - R, y1: Y(p), y2: Y(p), class: "grid" }); add("text", { x: L - 6, y: Y(p) + 4, "text-anchor": "end", class: "ax" }, money(Math.round(p))); }
     const ticks = Math.min(6, rows.length);
@@ -4300,6 +4306,72 @@ details.ab-lv[open] .ab-strip { display: none; }
     if (s.usual) { const k2 = el("span"); k2.append(el("i", "dash"), document.createTextNode("Usual price")); key.append(k2); }
     box.append(key);
     return box;
+  }
+  // ---------- green gear with a random suffix ("of the Monkey"): what sells best by armor or weapon type and suffix ----------
+  // Each item-and-suffix's price is its usual one (or its newest while it has too few days), against what a vendor
+  // pays for the item: the gain from listing it instead, after the auction house's 5% cut.
+  const GB = { lv: "", kind: "" };
+  const LV_BANDS = [["", "Any level"], ["1-19", "1–19"], ["20-29", "20–29"], ["30-39", "30–39"], ["40-49", "40–49"], ["50-60", "50–60"]];
+  function greenRows() {
+    const meta = S.ahmeta || {}, items = meta.items || {}, sufs = meta.suffixes || {};
+    const [lo, hi] = GB.lv ? GB.lv.split("-").map(Number) : [0, 999];
+    const out = [];
+    for (const key of Object.keys(AHH.data.items)) {
+      const m = /^(\d+):(-?\d+)$/.exec(key); if (!m) continue;
+      const it = items[m[1]]; if (!it) continue;
+      if (GB.kind && it.k !== GB.kind) continue;
+      const rl = it.rl || 0; if (rl < lo || rl > hi) continue;
+      const st = ahStats(key); if (!st) continue;
+      const price = st.usual || st.now;
+      out.push({ key, id: m[1], it, suf: sufs[m[2]] || "", price, gain: Math.floor(price * 0.95) - (it.sell || 0), st });
+    }
+    return out;
+  }
+  function groupBy(rows, keyOf, min = 2) {
+    const g = new Map();
+    for (const r of rows) { const k = keyOf(r); if (!k) continue; if (!g.has(k)) g.set(k, []); g.get(k).push(r); }
+    return [...g].map(([k, list]) => ({ k, list, n: list.length, med: medianOf(list.map((r) => r.price)), gain: medianOf(list.map((r) => r.gain)) }))
+      .filter((x) => x.n >= min).sort((a, b) => b.gain - a.gain);
+  }
+  function greensBox() {
+    const box = el("div", "mk-box mk-wide"); box.append(el("h3", null, "Green gear: what sells best"));
+    const bar = el("div", "mk-pick");
+    const mkSel = (opts, cur, set) => { const sel = el("select"); for (const [v, t] of opts) { const o = el("option", null, t); o.value = v; sel.append(o); } sel.value = cur; sel.onchange = () => { set(sel.value); renderMarket(); }; return sel; };
+    bar.append(mkSel(LV_BANDS, GB.lv, (v) => (GB.lv = v)), mkSel([["", "Armor and weapons"], ["Armor", "Armor"], ["Weapon", "Weapons"]], GB.kind, (v) => (GB.kind = v)));
+    box.append(bar);
+    const rows = greenRows();
+    if (rows.length < 3) { box.append(el("p", "muted", "Needs a full scan with this version of the add-on: it now notes each listing's random suffix (\"of the Monkey\") and what the item is. Scan (/ledger scan), then Save or /reload.")); return box; }
+    const sub = el("div", "mk-grid");
+    // by type: Cloth, Leather, Mail, Plate, each weapon type; the suffix that does best in it
+    const byType = groupBy(rows, (r) => r.it.t);
+    const t1 = el("div"); t1.append(el("div", "label", "By armor and weapon type"));
+    t1.append(marketTableRows(["Type", "Seen", "Usual price", "Gain over vendor", "Best suffix"], byType.slice(0, 16), (g) => {
+      const best = groupBy(g.list, (r) => r.suf, 1)[0];
+      return [g.k, String(g.n), moneyEl(g.med), moneyEl(Math.max(0, g.gain)), best ? `${best.k} (${money(best.med)})` : "–"];
+    }));
+    // by suffix: of the Monkey, of the Eagle...; the type it sells best on
+    const bySuf = groupBy(rows, (r) => r.suf);
+    const t2 = el("div"); t2.append(el("div", "label", "By suffix"));
+    t2.append(marketTableRows(["Suffix", "Seen", "Usual price", "Gain over vendor", "Best on"], bySuf.slice(0, 16), (g) => {
+      const best = groupBy(g.list, (r) => r.it.t, 1)[0];
+      return [g.k, String(g.n), moneyEl(g.med), moneyEl(Math.max(0, g.gain)), best ? `${best.k} (${money(best.med)})` : "–"];
+    }));
+    sub.append(t1, t2); box.append(sub);
+    // the single pieces that sell highest
+    const top = [...rows].sort((a, b) => b.gain - a.gain).slice(0, 12);
+    box.append(el("div", "label", "Highest single pieces"));
+    box.append(marketTable(["Item", "Type", "Level", "Usual price", "Vendor", "Gain", "Listed"], top.map((r) => ({ ...r, id: r.key })), (r) => {
+      const a = whA("item", r.it ? r.key.split(":")[0] : r.key, `${r.it.n}${r.suf ? " " + r.suf : ""}`, "who q" + (r.it.q || 2));
+      return [a, r.it.t || r.it.k || "", String(r.it.rl || ""), moneyEl(r.price), moneyEl(r.it.sell || 0), moneyEl(Math.max(0, r.gain)), String(r.st.listed || "")];
+    }));
+    return box;
+  }
+  // a plain table (no click-through)
+  function marketTableRows(heads, rows, cells) {
+    const t = el("table", "rep");
+    const hr = el("tr"); for (const h of heads) hr.append(el("th", null, h)); t.append(hr);
+    for (const r of rows) { const tr = el("tr"); for (const c of cells(r)) { const td = el("td"); if (c instanceof Node) td.append(c); else td.textContent = c; tr.append(td); } t.append(tr); }
+    return t;
   }
   function renderMarket() {
     const box = $("market"); if (!box || !AHH.data) return;
@@ -4331,7 +4403,7 @@ details.ab-lv[open] .ab-strip { display: none; }
     const ic = el("div", "mk-box"); ic.id = "mkChartBox"; ic.append(el("h3", null, "An item's prices"));
     const pick = el("div", "mk-pick"), inp = el("input"); inp.type = "search"; inp.placeholder = "Item name…"; inp.setAttribute("list", "mkItems"); inp.setAttribute("aria-label", "Item to chart");
     const dl = el("datalist"); dl.id = "mkItems";
-    const named = ids.filter((id) => AHH.data.items[id].length >= 2).map((id) => [invItemName(id).n, id]).filter(([n]) => !/^Item \d+$/.test(n)).sort((a, b) => a[0].localeCompare(b[0]));
+    const named = ids.filter((id) => AHH.data.items[id].length >= 2).map((id) => [keyName(id), id]).filter(([n]) => !/^Item \d+$/.test(n)).sort((a, b) => a[0].localeCompare(b[0]));
     for (const [n] of named.slice(0, 4000)) { const o = el("option"); o.value = n; dl.append(o); }
     const byName = new Map(named.map(([n, id]) => [n.toLowerCase(), id]));
     inp.onchange = () => { const id = byName.get(inp.value.trim().toLowerCase()); if (id) { AHH.pick = id; renderMarket(); } };
@@ -4339,14 +4411,14 @@ details.ab-lv[open] .ab-strip { display: none; }
     const pid = AHH.pick && AHH.data.items[AHH.pick] ? AHH.pick : (blRows[0] || snRows[0] || {}).id;
     if (pid) {
       const s = ahStats(pid);
-      inp.value = invItemName(pid).n;
+      inp.value = keyName(pid);
       const line = el("div", "rs"); line.append(itemLink(pid), document.createTextNode(" · now "), moneyEl(s.now));
       if (s.usual) line.append(document.createTextNode(" · usually "), moneyEl(s.usual), el("span", s.now <= s.usual ? "rep-up" : "rep-down", " " + pctText(s.now, s.usual)));
       line.append(document.createTextNode(" · 30 days "), moneyEl(s.lo30), document.createTextNode("–"), moneyEl(s.hi30), el("span", "muted", ` · seen on ${s.days} day${s.days === 1 ? "" : "s"}`));
       ic.append(line, priceChart(pid));
       if (s.days >= 14) { const w = weekdayIndex([pid]); const v = w.pct.map((x) => (x == null ? null : x)); const ok = v.filter((x) => x != null); if (ok.length >= 5) ic.append(el("p", "muted", `This item usually costs least on ${WDF[v.indexOf(Math.min(...ok))]}s and most on ${WDF[v.indexOf(Math.max(...ok))]}s.`)); }
     } else ic.append(el("p", "muted", "Pick an item to see its prices day by day."));
-    grid.append(bl, sn, wk, ic);
+    grid.append(bl, sn, wk, ic, greensBox());
     box.replaceChildren(head, grid);
   }
   // At 300: what's worth crafting to sell. Each recipe's materials at the auction house's lowest price seen (a
@@ -6474,6 +6546,7 @@ details.ab-lv[open] .ab-strip { display: none; }
     db.doc("state/profprefs").onSnapshot((s) => { S.profPrefs = s.exists ? s.data() : null; try { renderProfPlan(); } catch {} }, () => {});
     db.doc("state/gathers").onSnapshot((s) => { S.gathers = s.exists ? s.data() : null; try { renderGather(); } catch {} }, () => {});
     db.doc("shared/ahprices").onSnapshot((s) => { S.ah = s.exists ? s.data() : null; renderRecipes(); renderMaterials(); ahHistoryChanged(); }, () => {});
+    db.doc("shared/ahmeta").onSnapshot((s) => { S.ahmeta = s.exists ? s.data() : null; if (AHH.data) renderMarket(); }, () => {});
     db.doc("shared/questplan").onSnapshot((s) => { S.plan = s.exists ? s.data() : null; renderQuests(); renderQuestLog(); }, () => {});
     db.doc("state/questlog").onSnapshot((s) => { S.qlog = s.exists ? s.data() : null; renderQuestLog(); renderDash(); }, () => {});
     db.doc("state/quests").onSnapshot((s) => { QD.done = new Set((s.exists && s.data().completed) || []); renderQuests(); renderGear(); }, () => {});
