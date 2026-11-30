@@ -93,6 +93,19 @@ local function safe(fn, ...)
     trim(db.errors, 20)
   end
 end
+-- the same, timed: how often each part of the add-on ran since the last reload, and for how long (/ledger perf)
+local perf = {}
+local function timed(label, fn, ...)
+  local clock = rawget(_G, "debugprofilestop")
+  if not clock then return safe(fn, ...) end
+  local t0 = clock()
+  safe(fn, ...)
+  local ms = clock() - t0
+  local p = perf[label]
+  if not p then p = { n = 0, total = 0, max = 0 }; perf[label] = p end
+  p.n, p.total = p.n + 1, p.total + ms
+  if ms > p.max then p.max = ms end
+end
 
 -- ---------- character and session ----------
 -- WoW Forever has no realms: a character is a first name and a surname, unique together (UnitNameUnmodified gives
@@ -988,7 +1001,7 @@ local function createPanel()
   local acc = 0
   p:SetScript("OnUpdate", function(_, dt)
     acc = acc + (dt or 0)
-    if acc >= 1 then acc = 0; safe(updatePanel) end
+    if acc >= 1 then acc = 0; timed("panel (each second)", updatePanel) end
   end)
   if db.panel.shown == false then p:Hide() else p:Show(); safe(updatePanel) end
 end
@@ -1029,7 +1042,7 @@ f:SetScript("OnEvent", function(_, event, ...)
     db = LevelingLedgerDB
     db.version, db.chars = VERSION, db.chars or {}
   elseif event == "PLAYER_LOGIN" then
-    safe(function()
+    timed("login", function()
       local key, first, surname = charKey(), nameParts()
       -- before 1.0.46 every character was filed under first name and realm, so two characters with one first name
       -- shared (and overwrote) one entry: it goes to the character of its class, the other starts its own
@@ -1072,7 +1085,7 @@ f:SetScript("OnEvent", function(_, event, ...)
   elseif event == "TIME_PLAYED_MSG" then local total, thisLevel = ...; safe(onPlayed, total, thisLevel); after(0.5, unmutePlayed) -- after every chat window has had this reply
   elseif event == "QUEST_TURNED_IN" then local q, xp, money = ...; safe(onQuestTurnedIn, q, xp, money); safe(onQuestMoney, money)
   elseif event == "PLAYER_MONEY" then safe(onMoney); safe(noteState)
-  elseif event == "BAG_UPDATE_DELAYED" then safe(scanBags); safe(scanBank)
+  elseif event == "BAG_UPDATE_DELAYED" then timed("bags and bank", function() scanBags(); scanBank() end)
   elseif event == "GET_ITEM_INFO_RECEIVED" then local id = ...; safe(ns.onItemInfo, id)
   elseif event == "BANKFRAME_OPENED" then bankOpen = true; safe(scanBank)
   elseif event == "PLAYERBANKSLOTS_CHANGED" then safe(scanBank)
@@ -1112,6 +1125,24 @@ end)
 ns.db = function() return db end
 ns.char = function() return char end
 ns.safe = safe
+ns.timed = timed
+-- /ledger perf: the add-on's memory, how much it keeps, and what took the time since the last reload
+local function count(t) local n = 0; if type(t) == "table" then for _ in pairs(t) do n = n + 1 end end return n end
+function ns.perfCommand()
+  local tag = "|cffd9aa5aLeveling Ledger|r: "
+  local kb
+  if UpdateAddOnMemoryUsage and GetAddOnMemoryUsage then pcall(UpdateAddOnMemoryUsage); local ok, v = pcall(GetAddOnMemoryUsage, ADDON); if ok then kb = v end end
+  print(tag .. "memory " .. (kb and string.format("%.1f MB", kb / 1024) or "unknown") .. "; saved auction data: " .. count(db and db.ah) .. " prices, " .. count(db and db.ahs) .. " suffixed, " .. count(db and db.ahinfo) .. " item details, " .. count(db and db.ahstats) .. " item stats")
+  local loot, gathers, sales, sessions = 0, 0, 0, 0
+  for _, c in pairs(db and db.chars or {}) do if type(c) == "table" then loot = loot + count(c.loot); gathers = gathers + count(c.gathers); sales = sales + count(c.sales); sessions = sessions + count(c.sessions) end end
+  print(tag .. "per character, together: " .. loot .. " creatures' loot, " .. gathers .. " gathers, " .. sales .. " sales, " .. sessions .. " sessions")
+  local list = {}
+  for label, p in pairs(perf) do list[#list + 1] = { label = label, p = p } end
+  table.sort(list, function(a, b) return a.p.total > b.p.total end)
+  if #list == 0 then print(tag .. "no timings yet (this client has no debugprofilestop, or nothing has run).") return end
+  print(tag .. "since the last reload (total, slowest single run, times run):")
+  for i, x in ipairs(list) do if i > 12 then break end; print(string.format("  %s: %.0f ms, slowest %.0f ms, %d times", x.label, x.p.total, x.p.max, x.p.n)) end
+end
 ns.now = now
 ns.idFromLink = idFromLink
 ns.fmtMoney = fmtMoney
@@ -1160,6 +1191,7 @@ SlashCmdList.LEVELINGLEDGER = function(msg)
   if cmd == "alts" then if ns.toggleAlts then ns.toggleAlts() end return end
   if cmd == "plan" then if ns.planCommand then ns.planCommand() end return end
   if cmd == "save" then LevelingLedger_Save() return end
+  if cmd == "perf" then ns.perfCommand() return end
   if cmd == "recipes" then if ns.recipesCommand then ns.recipesCommand() end return end
   if cmd == "scan" then if ns.ahScanCommand then ns.ahScanCommand() end return end
   if cmd == "chains" or cmd == "chain" then if ns.chainsCommand then ns.chainsCommand() end return end

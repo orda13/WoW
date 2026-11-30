@@ -276,14 +276,36 @@ for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_LOGOUT", "QUEST_TURNED_IN", "QUEST_
   if ns.listen then ns.listen(f, e) else pcall(f.RegisterEvent, f, e) end
 end
 local pending = false
-local function soon() if pending then return end pending = true
-  local go = function() pending = false; if ns.safe then ns.safe(refresh); ns.safe(save) else pcall(refresh); pcall(save) end end
-  if C_Timer and C_Timer.After then C_Timer.After(1, go) else go() end
+local function soon(delay) if pending then return end pending = true
+  local go = function() pending = false; if ns.timed then ns.timed("books, chains and secrets", function() refresh(); save() end) else pcall(refresh); pcall(save) end end
+  if C_Timer and C_Timer.After then C_Timer.After(delay or 1, go) else go() end
 end
+-- A bag change matters here only when one of the items books and secrets look for changed count (looting changes
+-- bags all the time): a signature of those counts, checked first.
+local watch
+local function bagSignature()
+  if not watch then
+    watch = {}
+    for _, b in ipairs(books()) do if b.item then watch[#watch + 1] = b.item end end
+    for _, sc in ipairs(ns.secrets or {}) do local h = sc.have or {}; for _, l in ipairs({ h.items or {}, h.allItems or {}, h.names or {} }) do for _, i in ipairs(l) do watch[#watch + 1] = i end end end
+  end
+  local get = (C_Item and C_Item.GetItemCount) or GetItemCount
+  if not get then return "" end
+  local parts = {}
+  for i, item in ipairs(watch) do local ok, n = pcall(get, item); parts[i] = ok and tonumber(n) or 0 end
+  return table.concat(parts, ",")
+end
+local lastSig
 f:SetScript("OnEvent", function(_, event)
   if event == "PLAYER_LOGIN" then
+    -- after a reload the map pins wait a few seconds, so they don't land at the same moment as everything else
     local api = rawget(_G, "Questie") and Questie.API
-    if api and type(api.RegisterOnReady) == "function" then pcall(api.RegisterOnReady, function() soon() end) end
+    if api and type(api.RegisterOnReady) == "function" then pcall(api.RegisterOnReady, function() soon(8) end) end
   elseif event == "PLAYER_LOGOUT" then pcall(save, true)
+  elseif event == "BAG_UPDATE_DELAYED" then
+    local ok, sig = pcall(bagSignature)
+    if ok and sig == lastSig then return end
+    lastSig = ok and sig or nil
+    soon()
   else soon() end
 end)

@@ -538,6 +538,10 @@ fire('MAIL_SHOW'); L.execute('T = T + 300; MAIL[1][4] = 29.5 - 300 / 86400; MAIL
 print('sales:', [dict(e) for e in L.eval('LL_NS.char().sales').values()])
 # target prices: a scan with an item under its target says so in chat, and the tooltip shows the target
 L.execute('LevelingLedgerShared.targets = { [2449] = 900 }; LevelingLedgerDB.ahScanAt = 0; AHLIST = { { "Earthroot", 10, 800, 2449 } }; LL_NS.ahScan()'); tick()
+# /ledger perf: memory, saved data sizes, and what took the time since the reload
+L.execute('debugprofilestop = function() return os.clock() * 1000 end; GetAddOnMemoryUsage = function() return 2048 end; UpdateAddOnMemoryUsage = function() end')
+fire('BAG_UPDATE_DELAYED'); fire('BAG_UPDATE_DELAYED'); L.execute('GameTooltip:SetItem("Peacebloom", "|cffffffff|Hitem:2447::::::::13:::::|h[Peacebloom]|h|r")')
+slash_('perf')
 ser = L.eval(r'''
 function(v)
   local function s(x, ind)

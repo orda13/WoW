@@ -153,14 +153,15 @@ end
 local function hookTooltips()
   if TooltipDataProcessor and Enum and Enum.TooltipDataType and TooltipDataProcessor.AddTooltipPostCall then
     TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tt, data)
-      if tt == GameTooltip or tt == ItemRefTooltip then ns.safe(addTooltipLines, tt, data and data.id) end
+      if tt == GameTooltip or tt == ItemRefTooltip then (ns.timed or function(_, ...) ns.safe(...) end)("item tooltips", addTooltipLines, tt, data and data.id) end
     end)
   else
     for _, tt in ipairs({ GameTooltip, ItemRefTooltip }) do
       if tt and tt.HookScript then
         tt:HookScript("OnTooltipSetItem", function(self)
           local _, link = self:GetItem()
-          ns.safe(addTooltipLines, self, ns.idFromLink(link))
+          local run = ns.timed or function(_, ...) ns.safe(...) end
+          run("item tooltips", addTooltipLines, self, ns.idFromLink(link))
         end)
       end
     end

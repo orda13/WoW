@@ -24,9 +24,10 @@ local function questie(name)
 end
 
 -- Track a planned quest that's in the log (out of combat: quest watches change the objective tracker)
+local heldBack = false
 local function track(id)
   if not (C_QuestLog and C_QuestLog.AddQuestWatch and inLog(id)) then return false end
-  if InCombatLockdown and InCombatLockdown() then return false end
+  if InCombatLockdown and InCombatLockdown() then heldBack = true; return false end
   if C_QuestLog.GetQuestWatchType and C_QuestLog.GetQuestWatchType(id) ~= nil then return true end
   return (pcall(C_QuestLog.AddQuestWatch, id))
 end
@@ -74,13 +75,14 @@ local function later(sec, fn) if C_Timer and C_Timer.After then C_Timer.After(se
 f:SetScript("OnEvent", function(_, event, a1, a2)
   if event == "PLAYER_LOGIN" then
     local api = rawget(_G, "Questie") and Questie.API
-    if api and type(api.RegisterOnReady) == "function" then pcall(api.RegisterOnReady, function() ns.safe(apply) end) end
+    if api and type(api.RegisterOnReady) == "function" then pcall(api.RegisterOnReady, function() later(10, function() (ns.timed or function(_, f) ns.safe(f) end)("planned quest pins", apply) end) end) end
   elseif event == "QUEST_ACCEPTED" then
     -- a planned quest picked up: track it once Questie has registered it
     local id = tonumber(a2) or tonumber(a1)
     if id and plan()[id] then later(1.5, function() ns.safe(track, id) end) end
   elseif event == "PLAYER_REGEN_ENABLED" then
-    ns.safe(apply) -- anything held back during a fight
+    -- anything held back during a fight (only when something is waiting: this fires after every fight)
+    if heldBack then heldBack = false; ns.safe(apply) end
   end
 end)
 

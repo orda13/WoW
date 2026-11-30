@@ -55,7 +55,7 @@ local function refresh()
   char.questLog = log
   char.questLogAt = now()
 end
-local function soon() if not pending then pending = true; if C_Timer and C_Timer.After then C_Timer.After(0.5, function() ns.safe(refresh) end) else ns.safe(refresh) end end end
+local function soon() if not pending then pending = true; if C_Timer and C_Timer.After then C_Timer.After(0.5, function() (ns.timed and function(f) ns.timed("quest log", f) end or ns.safe)(refresh) end) else ns.safe(refresh) end end end
 
 -- How long a quest took, for the turn-in record (called by LevelingLedger.lua before the quest leaves the log)
 function ns.questTook(questID)

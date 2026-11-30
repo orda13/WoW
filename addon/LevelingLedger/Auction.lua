@@ -3,7 +3,9 @@
 -- The app shows them on material and recipe cards. Both the classic auction API and the newer C_AuctionHouse are
 -- read, whichever this client has; every call is guarded, and events the client doesn't have are skipped.
 local ADDON, ns = ...
-local MAX = 6000
+-- the hub keeps every price (and the history): the add-on keeps only the newest, so its saved file stays small and
+-- the game loads it quickly after a reload
+local MAX, MAX_INFO, LADDER_DAYS = 3000, 4000, 3
 
 local function now() return time() end
 local seen = {}   -- this scan: itemID -> { p, n, t } (lowest price, total listed, price tiers: copper each -> how many)
@@ -39,7 +41,7 @@ local function keepInfo(id)
   if have and have.il then return have end
   local info = itemInfo(id)
   if not info or (info.c ~= 2 and info.c ~= 4) or (info.q or 0) < 2 then return have end
-  db.ahinfo[id] = { n = info.n, q = info.q, il = info.il, rl = info.rl, k = info.k, t = info.t, loc = info.loc, sell = info.sell }
+  db.ahinfo[id] = { n = info.n, q = info.q, il = info.il, rl = info.rl, k = info.k, t = info.t, loc = info.loc, sell = info.sell, at = time() }
   return db.ahinfo[id]
 end
 -- an item's stats (+5 Agility, armor), by item or item and suffix (LevelingLedgerDB.ahstats["id"] / ["id:suffix"])
@@ -56,7 +58,7 @@ local function keepStats(key, link)
     local short = tostring(k):gsub("^ITEM_MOD_", ""):gsub("_SHORT$", ""):gsub("_NAME$", "")
     if tonumber(v) and tonumber(v) ~= 0 then out[short] = tonumber(v); any = true end
   end
-  if any then db.ahstats[key] = out end
+  if any then out.at = time(); db.ahstats[key] = out end
 end
 local function noteSuffix(link, each, n)
   local id, suf, full = suffixOf(link)
@@ -202,6 +204,16 @@ local function flush()
     local cnt, list = 0, {}
     for key, v in pairs(db.ahs) do cnt = cnt + 1; list[#list + 1] = { k = key, at = v.at or 0 } end
     if cnt > MAX then table.sort(list, function(a, b) return a.at < b.at end); for i = 1, cnt - MAX do db.ahs[list[i].k] = nil end end
+  end
+  -- the price tiers are for the hub's profession guide; once a few days old they've been sent, so they go
+  for _, v in pairs(db.ah) do if v.l and (v.at or 0) < t - LADDER_DAYS * 86400 then v.l = nil end end
+  -- item details and stats: the newest MAX_INFO
+  for _, name in ipairs({ "ahinfo", "ahstats" }) do
+    local tbl, cnt, list = db[name], 0, {}
+    if type(tbl) == "table" then
+      for k, v in pairs(tbl) do cnt = cnt + 1; list[#list + 1] = { k = k, at = type(v) == "table" and v.at or 0 } end
+      if cnt > MAX_INFO then table.sort(list, function(a, b) return a.at < b.at end); for i = 1, cnt - MAX_INFO do tbl[list[i].k] = nil end end
+    end
   end
   -- keep the newest MAX items
   for _ in pairs(db.ah) do count = count + 1 end

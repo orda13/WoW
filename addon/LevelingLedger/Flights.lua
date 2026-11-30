@@ -180,8 +180,8 @@ for _, e in ipairs({ "PLAYER_LOGIN", "TAXIMAP_OPENED" }) do
   if ns.listen then ns.listen(f, e) else pcall(f.RegisterEvent, f, e) end
 end
 local function soon()
-  local go = function() if ns.safe then ns.safe(refresh) else pcall(refresh) end end
-  if C_Timer and C_Timer.After then C_Timer.After(2, go) else go() end
+  local go = function() if ns.timed then ns.timed("flight point pins", refresh) else pcall(refresh) end end
+  if C_Timer and C_Timer.After then C_Timer.After(6, go) else go() end
 end
 f:SetScript("OnEvent", function(_, event)
   if event == "PLAYER_LOGIN" then
