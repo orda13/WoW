@@ -44,8 +44,18 @@ function CreateFrame(kind, name, parent)
   function fr:SetSize(w, h) rawset(self, "w", w); rawset(self, "h", h) end
   function fr:GetRegions() return table.unpack(rawget(self, "regions") or {}) end
   fr.fonts = {}
-  function fr:CreateFontString() local fs = obj({ text = "" }) function fs:SetText(t) self.text = t end table.insert(fr.fonts, fs) return fs end
-  function fr:CreateTexture() return obj({}) end
+  function fr:CreateFontString() local fs = obj({ text = "" }) function fs:SetText(t) self.text = t end function fs:SetFont(f, sz) rawset(self, "font", { f, sz }) end table.insert(fr.fonts, fs) return fs end
+  -- textures and masks remember their atlas, file and masks, for tests of copied looks
+  function fr:CreateTexture()
+    local t = obj({})
+    function t:SetAtlas(a) rawset(self, "atlas", a) end
+    function t:SetTexture(x) rawset(self, "tex", x) end
+    function t:AddMaskTexture(m) local l = rawget(self, "masks") or {}; rawset(self, "masks", l); l[#l + 1] = m end
+    local l = rawget(fr, "texs") or {}; rawset(fr, "texs", l); l[#l + 1] = t
+    return t
+  end
+  function fr:CreateMaskTexture() local t = obj({}); function t:SetAtlas(a) rawset(self, "atlas", a) end; return t end
+  function fr:SetNormalTexture(t) rawset(self, "normal", t) end
   local o = obj(fr)
   if parent and type(parent) == "table" then local k = rawget(parent, "kids") or {}; rawset(parent, "kids", k); k[#k + 1] = o end
   if name then _G[name] = o end
@@ -461,6 +471,51 @@ L.execute('SpellBookFrame.hooks.OnShow(SpellBookFrame)')
 print('Forever PlayerSpellsFrame: after the 4th category tab', L.eval('LevelingLedgerTrainingTab.point[1] == "LEFT" and LevelingLedgerTrainingTab.point[2] == TS_TABS[4]'), 'gap', L.eval('LevelingLedgerTrainingTab.point[4]'),
       '| page on PagedSpellsFrame', L.eval('LevelingLedgerTrainingPage.point[2] == SpellBookFrame.PagedSpellsFrame'), '| errors', L.eval('#(LevelingLedgerDB.errors or {})'))
 slash_('train debug')
+# the spellbook's page as Forever draws it: a "General" heading over a divider, spells two to a row (an icon in a border
+# with a mask, the name and "Passive" beside it), "Page 1/1" and two arrows. Ours takes its fonts, divider, icon frame
+# and arrows.
+L.execute('''function REG(kind, t)
+  local r = {}
+  r.GetObjectType = function() return kind end
+  r.IsObjectType = function(_, k) return k == kind end
+  r.IsShown = function() return true end
+  r.GetLeft = function() return t.geo[1] end; r.GetTop = function() return t.geo[2] end
+  r.GetWidth = function() return t.geo[3] end; r.GetHeight = function() return t.geo[4] end
+  r.GetRight = function() return t.geo[1] + t.geo[3] end; r.GetBottom = function() return t.geo[2] - t.geo[4] end
+  r.GetAtlas = function() return t.atlas end; r.GetTexture = function() return t.tex end
+  r.GetTexCoord = function() return 0, 1, 0, 1 end; r.GetDrawLayer = function() return t.layer or "ARTWORK", 0 end
+  r.GetVertexColor = function() return 1, 1, 1, 1 end; r.GetBlendMode = function() return "BLEND" end; r.GetAlpha = function() return 1 end
+  r.GetFont = function() if t.font then return t.font[1], t.font[2], "" end end
+  r.GetTextColor = function() return 0.1, 0.08, 0.05, 1 end; r.GetShadowColor = function() return 0, 0, 0, 0 end; r.GetShadowOffset = function() return 0, 0 end
+  r.GetText = function() return t.text end
+  return r
+end
+local P = SpellBookFrame.PagedSpellsFrame
+P.regions = { REG("FontString", { geo = { 145, 815, 120, 24 }, font = { "Fonts\\\\MORPHEUS.TTF", 24 }, text = "General" }),
+  REG("Texture", { geo = { 140, 786, 280, 6 }, atlas = "spellbook-divider" }),
+  REG("FontString", { geo = { 300, 445, 50, 12 }, font = { "Fonts\\\\FRIZQT__.TTF", 12 }, text = "Page 1/1" }) }
+for _, xy in ipairs({ { 140, 770 }, { 290, 770 }, { 140, 726 }, { 290, 726 } }) do
+  local x, y = xy[1], xy[2]
+  local e = CreateFrame("Frame", nil, P); e.geo = { x, y, 140, 30 }
+  e.regions = { REG("FontString", { geo = { x + 30, y, 80, 14 }, font = { "Fonts\\\\FRIZQT__.TTF", 13 }, text = "Attack" }),
+    REG("FontString", { geo = { x + 30, y - 15, 60, 10 }, font = { "Fonts\\\\FRIZQT__.TTF", 10 }, text = "Passive" }) }
+  local b = CreateFrame("Button", nil, e); b.geo = { x, y, 26, 26 }
+  b.regions = { REG("Texture", { geo = { x, y, 26, 26 }, tex = 132147 }), REG("Texture", { geo = { x - 4, y + 4, 34, 34 }, atlas = "spellbook-icon-border", layer = "OVERLAY" }),
+    REG("MaskTexture", { geo = { x, y, 26, 26 }, atlas = "spellbook-icon-mask" }) }
+end
+for i, x in ipairs({ 360, 385 }) do
+  local b = CreateFrame("Button", nil, P); b.geo = { x, 448, 20, 20 }
+  local n = REG("Texture", { geo = { x, 448, 20, 20 }, atlas = i == 1 and "spellbook-prev" or "spellbook-next" })
+  b.GetNormalTexture = function() return n end
+end''')
+L.execute('SpellBookFrame.hooks.OnShow(SpellBookFrame)')
+_cell = L.eval('function() for _, fr in ipairs(FRAMES) do if type(fr.holder) == "table" and fr.shown and type(fr.item) == "table" and fr.item.id then return fr end end end')()
+_head = L.eval('function() for _, fr in ipairs(FRAMES) do if type(fr.div) == "table" and fr.shown and type(fr.item) == "table" and fr.item.head then return fr end end end')()
+_atl = lambda fr: sorted(str(t.atlas) for t in (L.eval('function(f) return rawget(f, "texs") or {} end')(fr) or {}).values() if L.eval('function(t) return rawget(t, "atlas") end')(t))
+print('spellbook look copied: heading font', list(_head.name.font.values()) if _head.name.font else None, '| divider', _head.div.atlas,
+      '| spell name font', list(_cell.name.font.values()) if _cell.name.font else None, '| icon frame', _atl(_cell.holder), '| icon masked', bool(L.eval('function(c) return rawget(c.holder.icon, "masks") ~= nil end')(_cell)),
+      '| arrows', L.eval('function() local t = {} for _, fr in ipairs(FRAMES) do local n = rawget(fr, "normal") if type(n) == "table" and rawget(n, "atlas") then t[#t + 1] = n.atlas end end return table.concat(t, ",") end')(),
+      '| errors', L.eval('#(LevelingLedgerDB.errors or {})'))
 # folding, shift-click linking, ignore and take back (on the spellbook page)
 _hdr = L.eval('function() for _, fr in ipairs(FRAMES) do if type(fr.name) == "table" and fr.shown and type(fr.item) == "table" and fr.item.head and fr.item.head.key == "now" then return fr end end end')()
 _hdr.scripts.OnClick(_hdr, 'LeftButton'); print('folded:', [_clean(r) for r in list(L.eval(_rowsf)().values())][:2]); _hdr.scripts.OnClick(_hdr, 'LeftButton')
