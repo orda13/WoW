@@ -1418,7 +1418,7 @@ details.ab-lv[open] .ab-strip { display: none; }
 
   <section class="panel" id="marketPanel" data-view="skills">
     <header><h2>Auction house market</h2></header>
-    <p class="hint">Every auction price the add-on sees (your scans and everyone's on this hub) is kept as each item's lowest and highest price per day, for 120 days. An item's usual price is the median of its daily lows over the 14 days it was seen before the newest one, once it's been seen on 3 days. Buy low: items listed at least 20% under their usual price lately, with what you'd make reselling one at the usual price after the auction house's 5% cut. Sell now: things your characters hold that sell at least 15% above usual. The weekday chart shows how far the whole market's prices run above or below usual on each day of the week, from every item seen on 5 days or more. Pick any item, or click a row, to see its prices day by day. Green gear: random-suffix pieces ("of the Monkey") are priced by item and suffix, grouped by armor or weapon type and by suffix at a level range, with what listing them gains over selling to a vendor. Scan the auction house often (/ledger scan): the more days, the better these get. The history is copied into each daily backup.</p>
+    <p class="hint">Every auction price the add-on sees (your scans and everyone's on this hub) is kept as each item's lowest and highest price per day, for 120 days. An item's usual price is the median of its daily lows over the 14 days it was seen before the newest one, once it's been seen on 3 days. Buy low: items listed at least 20% under their usual price lately, with what you'd make reselling one at the usual price after the auction house's 5% cut. Sell now: things your characters hold that sell at least 15% above usual. Soulbound items (noted by the add-on from 1.0.69) are left out of everything here that sells at the auction house. The weekday chart shows how far the whole market's prices run above or below usual on each day of the week, from every item seen on 5 days or more. Pick any item, or click a row, to see its prices day by day. Green gear: random-suffix pieces ("of the Monkey") are priced by item and suffix, grouped by armor or weapon type and by suffix at a level range, with what listing them gains over selling to a vendor. Scan the auction house often (/ledger scan): the more days, the better these get. The history is copied into each daily backup.</p>
     <div id="market"><p class="empty">Loading price history…</p></div>
   </section>
 
@@ -4227,9 +4227,16 @@ details.ab-lv[open] .ab-strip { display: none; }
     // what a flip is worth: the gain on one, times how many were up for sale (up to 20)
     return out.sort((a, b) => b.gain * Math.min(b.s.listed || 1, 20) - a.gain * Math.min(a.s.listed || 1, 20)).slice(0, 15);
   }
+  // what a character holds that could go to the auction house: bags and bank, less the soulbound ones (add-on 1.0.69+)
+  function sellable(c) {
+    const out = [];
+    for (const [src, bnd] of [[c.bags || {}, c.bagsBound || {}], [c.bank || {}, c.bankBound || {}]])
+      for (const [id, q] of Object.entries(src)) { const n = q - (bnd[id] || 0); if (n > 0) out.push([id, n]); }
+    return out;
+  }
   function sellNowRows() {
     const held = new Map();
-    for (const c of invChars()) for (const src of [c.bags || {}, c.bank || {}]) for (const [id, q] of Object.entries(src)) {
+    for (const c of invChars()) for (const [id, q] of sellable(c)) {
       const h = held.get(id) || { q: 0, who: new Set() }; h.q += q; h.who.add(isMe(c) ? "you" : c.name); held.set(id, h);
     }
     const out = [];
@@ -4472,7 +4479,7 @@ details.ab-lv[open] .ab-strip { display: none; }
     const rows = [], vend = [], falling = [];
     for (const c of invChars()) {
       let ah = 0, n = 0;
-      for (const src of [c.bags || {}, c.bank || {}]) for (const [id, q] of Object.entries(src)) {
+      for (const [id, q] of sellable(c)) {
         const v = ahValue(id); if (v) { ah += v * q; n++; }
         const m = metaOf(id);
         if (m && m.sell > 0 && (!v || m.sell > Math.floor(v * 0.95))) vend.push({ id, c, q, sell: m.sell, ah: v });
@@ -4484,7 +4491,7 @@ details.ab-lv[open] .ab-strip { display: none; }
     rows.sort((a, b) => (b.gold + b.ah) - (a.gold + a.ah));
     per.append(marketTableRows(["Character", "Gold", "Bags and bank at auction", "Together"], rows, (r) => [isMe(r.c) ? `${r.c.name} (you)` : r.c.name, moneyEl(r.gold), moneyEl(r.ah), moneyEl(r.gold + r.ah)]));
     const tot = rows.reduce((a, r) => a + r.gold + r.ah, 0);
-    per.append(el("p", "muted", "")); per.lastChild.append(document.createTextNode("All together: "), moneyEl(tot), document.createTextNode(". Items are valued at their usual auction price (or the newest); items never seen there count as nothing."));
+    per.append(el("p", "muted", "")); per.lastChild.append(document.createTextNode("All together: "), moneyEl(tot), document.createTextNode(". Items are valued at their usual auction price (or the newest); soulbound items and items never seen there count as nothing."));
     const v = el("div", "mk-box"); v.append(el("h3", null, "Better sold to a vendor"));
     if (vend.length) v.append(marketTableRows(["Item", "Who", "Vendor pays", "Auction (after cut)"], vend.sort((a, b) => b.sell * b.q - a.sell * a.q).slice(0, 12), (r) => [itemLink(r.id), `${isMe(r.c) ? "you" : r.c.name} ×${r.q}`, moneyEl(r.sell * r.q), r.ah ? moneyEl(Math.floor(r.ah * 0.95) * r.q) : "never seen"]));
     else v.append(el("p", "muted", "Nothing you hold pays more at a vendor, among the gear the scans have details for."));
@@ -4517,7 +4524,7 @@ details.ab-lv[open] .ab-strip { display: none; }
   function deBox() {
     const box = el("div", "mk-box"); box.append(el("h3", null, "Sell, disenchant or vendor: your greens"));
     const rows = [];
-    for (const c of invChars()) for (const src of [c.bags || {}, c.bank || {}]) for (const [id, q] of Object.entries(src)) {
+    for (const c of invChars()) for (const [id, q] of sellable(c)) {
       const m = metaOf(id); if (!m || m.q !== 2) continue;
       const de = deValue(m), ah = ahValue(id), sell = Math.floor(ah * 0.95);
       const best = [["auction", sell], ["disenchant", de ? de.v : 0], ["vendor", m.sell || 0]].sort((a, b) => b[1] - a[1])[0];

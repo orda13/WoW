@@ -253,28 +253,41 @@ local function slotCount(bag)
   if C_Container and C_Container.GetContainerNumSlots then return C_Container.GetContainerNumSlots(bag) or 0 end
   return GetContainerNumSlots and GetContainerNumSlots(bag) or 0
 end
+-- soulbound? (the auction house can't take it): the container's own flag, else the item location's
+local function slotBound(bag, slot, info)
+  if info and info.isBound ~= nil then return info.isBound and true or false end
+  if C_Item and C_Item.IsBound and ItemLocation and ItemLocation.CreateFromBagAndSlot then
+    local ok, loc = pcall(ItemLocation.CreateFromBagAndSlot, ItemLocation, bag, slot)
+    if ok and loc then local ok2, b = pcall(C_Item.IsBound, loc); if ok2 then return b and true or false end end
+  end
+  return false
+end
 local function slotItem(bag, slot)
   if C_Container and C_Container.GetContainerItemInfo then
     local info = C_Container.GetContainerItemInfo(bag, slot)
-    if info then return info.itemID, info.stackCount, info.hyperlink end
+    if info then return info.itemID, info.stackCount, info.hyperlink, slotBound(bag, slot, info) end
     return
   end
   if GetContainerItemInfo then
     local _, count, _, _, _, _, link, _, _, id = GetContainerItemInfo(bag, slot)
     link = link or (GetContainerItemLink and GetContainerItemLink(bag, slot))
-    return id or idFromLink(link), count, link
+    return id or idFromLink(link), count, link, slotBound(bag, slot)
   end
 end
+-- what's in the containers: { [itemID] = count }, and of those, how many are soulbound
 local function scanContainers(bags)
-  local out = {}
+  local out, bound = {}, {}
   for _, bag in ipairs(bags) do
     local ok, count = pcall(slotCount, bag) -- a container this client doesn't have counts as empty
     for slot = 1, (ok and tonumber(count)) or 0 do
-      local id, count, link = slotItem(bag, slot)
-      if id then out[id] = (out[id] or 0) + (count or 1); if link then noteItemName(id, link) end end
+      local id, count, link, isBound = slotItem(bag, slot)
+      if id then
+        out[id] = (out[id] or 0) + (count or 1); if link then noteItemName(id, link) end
+        if isBound then bound[id] = (bound[id] or 0) + (count or 1) end
+      end
     end
   end
-  return out
+  return out, bound
 end
 local bankOpen = false
 -- The bag items sitting in bag slots (not their contents): equipped bags, the reagent bag, the bank's bag slots
@@ -297,8 +310,9 @@ local function scanBags()
   local BI = Enum and Enum.BagIndex
   local rb = BI and BI.ReagentBag
   if rb and rb > n then list[#list + 1] = rb end
-  local got = scanContainers(list)
+  local got, bound = scanContainers(list)
   char.bags = got
+  char.bagsBound = bound
   char.bagsAt = now()
   local eq = bagItemsIn(1, n)
   if rb then local ok, id = pcall(bagItemIn, rb); if ok and id then eq[#eq + 1] = id end end
@@ -336,7 +350,7 @@ local function scanBank()
   end
   -- the reagent bank, where the client has one
   add(BI and (BI.Reagentbank or BI.ReagentBank))
-  char.bank = scanContainers(list)
+  char.bank, char.bankBound = scanContainers(list)
   char.bankAt = now()
   table.sort(bagSlots)
   local eq = {}

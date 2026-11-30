@@ -80,6 +80,8 @@ function mergeInventories(store, data, file) {
       resting: !!c.resting, xp: c.lastXP ?? null, xpMax: (c.xpMax && c.level && c.xpMax[c.level]) || null,
       bags: c.bags ? toCounts(c.bags) : (prev && prev.bags) || {}, bagsAt: (c.bagsAt || 0) * 1000 || (prev && prev.bagsAt) || 0,
       bank: c.bank ? toCounts(c.bank) : (prev && prev.bank) || {}, bankAt: (c.bankAt || 0) * 1000 || (prev && prev.bankAt) || 0,
+      // how many of those are soulbound (add-on 1.0.69+): left out of what could sell at the auction house
+      bagsBound: c.bags ? toCounts(c.bagsBound || {}) : (prev && prev.bagsBound) || {}, bankBound: c.bank ? toCounts(c.bankBound || {}) : (prev && prev.bankBound) || {},
       // the bags themselves: in the bag slots (and reagent slot), and in the bank's bag slots
       bagItems: Array.isArray(c.bagItems) ? c.bagItems.map(Number).filter((n) => n > 0) : c.bagItems && typeof c.bagItems === "object" ? Object.values(c.bagItems).map(Number).filter((n) => n > 0) : (prev && prev.bagItems) || [],
       bankBagItems: Array.isArray(c.bankBagItems) ? c.bankBagItems.map(Number).filter((n) => n > 0) : c.bankBagItems && typeof c.bankBagItems === "object" ? Object.values(c.bankBagItems).map(Number).filter((n) => n > 0) : (prev && prev.bankBagItems) || [],
@@ -146,7 +148,7 @@ function mergeInventories(store, data, file) {
 }
 
 // Gold over time (shared/wealth, per person): each day, each character's gold and what its bags and bank would fetch
-// at the auction house's newest prices. { days: { [day]: { [character]: [gold, worth] } } }, a year kept.
+// at the auction house's newest prices (soulbound items left out). { days: { [day]: { [character]: [gold, worth] } } }, a year kept.
 function recordWealth(store, chars) {
   const prices = (store.get("shared/ahprices") || {}).items || {};
   const day = String(history.dayOf(Date.now()));
@@ -155,7 +157,10 @@ function recordWealth(store, chars) {
   for (const c of Object.values(chars || {})) {
     if (!c || c.money == null) continue;
     let worth = 0;
-    for (const src of [c.bags || {}, c.bank || {}]) for (const [id, q] of Object.entries(src)) { const pr = prices[id]; if (pr && pr.p > 0) worth += pr.p * (Number(q) || 0); }
+    for (const [src, bnd] of [[c.bags || {}, c.bagsBound || {}], [c.bank || {}, c.bankBound || {}]]) for (const [id, q] of Object.entries(src)) {
+      const pr = prices[id], n = Math.max(0, (Number(q) || 0) - (Number(bnd[id]) || 0)); // soulbound ones can't be sold there
+      if (pr && pr.p > 0) worth += pr.p * n;
+    }
     today[c.name || c.key || "?"] = [Math.round(Number(c.money) || 0), Math.round(worth)];
   }
   days[day] = today;
