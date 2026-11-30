@@ -459,6 +459,11 @@ table.gbest tr.on td { font-weight: 700; }
 .pp-mats { font-size: .86rem; }
 .pp-stages button.ghost { margin-left: 6px; font-size: .78rem; padding: 1px 8px; }
 .pp-list { margin: 4px 0 6px 18px; padding: 0; }
+.pp-list li.pp-more { display: none; } .pp-list.all li.pp-more { display: list-item; }
+.pp-coll-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; margin-bottom: 6px; }
+.pp-coll-head .pp-coll-bar { flex: 1 0 100%; max-width: 420px; }
+.pp-where { margin-left: 4px; font-size: .82rem; }
+.pp-where-box { margin: 4px 0 8px; }
 .rep-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 8px; }
 table.rep { border-collapse: collapse; width: 100%; font-size: .88rem; }
 table.rep th { text-align: left; font-weight: 600; color: var(--muted); padding: 2px 8px 2px 0; }
@@ -1385,7 +1390,7 @@ details.ab-lv[open] .ab-strip { display: none; }
 
   <section class="panel" id="profPlanPanel" data-view="skills">
     <header><h2>Profession guide</h2></header>
-    <p class="hint">The most effective way from your skill to 300, one profession at a time (pick it from the tabs), worked out again every time your skill, recipes or materials change, so you can do things your own way and the guide follows. Crafting: for each point, the recipe with the lowest expected cost: every recipe you know, can train at your skill, can buy from a vendor in a zone near your level, or can buy on the auction house; orange always gives a point, yellow and green less often, so their cost counts for more; what a recipe costs to learn is spread over the points it gives. Materials on any of your characters are free; the rest are priced at the cheapest you've seen: a vendor (with your reputation discount), the auction house, or making them yourself (bolts, powders). Ranks your character level doesn't allow yet end the plan there. Each step shows which materials you already have, which another character holds, and what's left to get and where it's cheapest. Skip leaves a recipe out. Gathering, mining and skinning: the best zone for each part of the way.</p>
+    <p class="hint">The most effective way from your skill to 300, one profession at a time (pick it from the tabs), worked out again every time your skill, recipes or materials change, so you can do things your own way and the guide follows. Crafting: for each point, the recipe with the lowest expected cost: every recipe you know, can train at your skill, can buy from a vendor in a zone near your level, or can buy on the auction house; orange always gives a point, yellow and green less often, so their cost counts for more; what a recipe costs to learn is spread over the points it gives. Materials on any of your characters are free; the rest are priced at the cheapest you've seen: a vendor (with your reputation discount), the auction house, or making them yourself (bolts, powders). Ranks your character level doesn't allow yet end the plan there. Each step shows which materials you already have, which another character holds, and what's left to get and where it's cheapest. Skip leaves a recipe out. Gathering, mining and skinning: the best zone for each part of the way. At 300 a crafting profession's guide turns to collecting the recipes you don't know yet, grouped by how to get them.</p>
     <p class="hint" id="ppDiscount"></p>
     <div id="profPlan"><p class="empty">Loading recipes…</p></div>
   </section>
@@ -4104,6 +4109,88 @@ details.ab-lv[open] .ab-strip { display: none; }
     }
     return sec;
   }
+  // At 300 a crafting profession has nothing left to level, so its guide turns to collecting: every recipe this
+  // character doesn't know yet, grouped by the easiest way to get it (trainer, vendor, Merchant's Favor, quest, a
+  // creature's drop, world drop, chests), with where and what it costs, the auction price when the recipe item has
+  // been seen there, and which of your characters already knows it. "Where" opens the recipe book's full sources.
+  const COLLECT = [
+    ["trainer", "Learn at your trainer"], ["vendor", "Buy from a vendor"], ["favor", "Merchant's Favor"], ["quest", "Quest rewards"],
+    ["drop", "Drops from creatures"], ["world", "World drops"], ["container", "Chests and lockboxes"], ["other", "Sold only to the other faction"], ["unknown", "Source not listed yet"],
+  ];
+  function collectWay(e, me) {
+    if (!e.learn || !e.learn.length) return { g: "trainer" };
+    const facOk = (f) => !me || !f || f.includes(me[0]);
+    let otherOnly = false;
+    for (const l of e.learn) {
+      const vs = (l.v || []).filter((x) => facOk(x.f));
+      const gold = vs.filter((x) => !FAVOR.ids.has(x.id));
+      if (gold.length) return { g: "vendor", l, vs: gold };
+      if (vs.length) return { g: "favor", l, vs };
+      if (l.v && l.v.length) otherOnly = true;
+    }
+    const by = (k) => e.learn.find((l) => l[k]);
+    if (by("qs")) return { g: "quest", l: by("qs") };
+    if (by("d")) return { g: "drop", l: by("d") };
+    if (by("wd")) return { g: "world", l: by("wd") };
+    if (by("o") || by("in")) return { g: "container", l: by("o") || by("in") };
+    return { g: otherOnly ? "other" : "unknown", l: e.learn[0] };
+  }
+  function collectGuide(prof, k) {
+    const sec = el("div", "pp-prof craft pp-coll");
+    const all = RC.data.recipes.filter((e) => e.p === prof && !e.sod);
+    const seen = new Set(), list = [];
+    for (const e of all) { const n = e.n.toLowerCase(); if (seen.has(n)) continue; seen.add(n); list.push(e); }
+    const missing = list.filter((e) => !k.set.has(e.n.toLowerCase()));
+    const have = list.length - missing.length;
+    const head = el("div", "pp-coll-head");
+    head.append(el("b", null, `${prof} is at ${k.skill}: collecting recipes`), el("span", "num muted", ` · ${have} of ${list.length} known (${Math.round(have / Math.max(1, list.length) * 100)}%)`));
+    const bar = el("span", "pp-tab-bar pp-coll-bar"); const f = el("span"); f.style.width = (have / Math.max(1, list.length) * 100) + "%"; bar.append(f); head.append(bar);
+    sec.append(head);
+    if (!missing.length) { sec.append(el("p", "empty", `You know every ${prof} recipe in Forever's game data.`)); return sec; }
+    const me = myFaction(), groups = new Map(COLLECT.map(([g]) => [g, []]));
+    for (const e of missing) { const w = collectWay(e, me); groups.get(w.g).push({ e, ...w }); }
+    for (const [g, label] of COLLECT) {
+      const rows = groups.get(g); if (!rows.length) continue;
+      rows.sort((a, b) => learnAt(a.e) - learnAt(b.e) || a.e.n.localeCompare(b.e.n));
+      const gb = el("div", "pp-buy"); gb.append(el("span", "label", `${label} `), el("span", "num muted", `(${rows.length})`));
+      const ul = el("ul", "pp-list"); let n = 0;
+      for (const r of rows) {
+        const e = r.e, li = el("li");
+        if (++n > 10) li.classList.add("pp-more");
+        const ri = r.l && r.l.i;
+        li.append(ri ? whA("item", ri, r.l.n || e.n, "who") : (e.ci ? whA("item", e.ci, e.n, "who") : whA("search", e.n, e.n, "who")));
+        li.append(el("span", "muted", ` · skill ${learnAt(e)}`));
+        const bits = el("span", "muted");
+        if (g === "trainer") { const t = trainerPrice(e.n); if (t) { bits.append(document.createTextNode(" · ")); bits.append(moneyEl(t.cost)); } }
+        else if (g === "vendor" || g === "favor" || g === "other") {
+          const v = (r.vs || (r.l.v || []))[0];
+          if (v) bits.append(document.createTextNode(` · ${v.n}, ${v.z}${v.xy ? ` (${v.xy[0]}, ${v.xy[1]})` : ""}${lvText(v.z) ? `, ${lvText(v.z)}` : ""}${(r.vs || r.l.v).length > 1 ? ` · and ${(r.vs || r.l.v).length - 1} more` : ""}`));
+          if (g === "vendor") { const sg = seenGold(r.vs.map((x) => x.id), ri); const pr = sg ? sg.p : listed(r.l.price); if (pr) { bits.append(document.createTextNode(" · ")); bits.append(moneyEl(pr)); } }
+        } else if (g === "quest") bits.append(document.createTextNode(" · " + r.l.qs.map((q) => q[0]).slice(0, 2).join(", ")));
+        else if (g === "drop") { const d = r.l.d; bits.append(document.createTextNode(` · ${d.slice(0, 2).map((x) => `${x.n}${x.z ? " (" + x.z + ")" : ""}`).join(", ")}${d.length > 2 ? ` and ${d.length - 2} more` : ""}`)); }
+        else if (g === "world") { const w = r.l.wd; bits.append(document.createTextNode(` · ${w.lv ? `creatures of levels ${w.lv[0]}–${w.lv[1]}` : "many creatures"}${w.zones && w.zones.length ? `, mostly ${w.zones.slice(0, 3).join(", ")}` : ""}`)); }
+        else if (g === "container") bits.append(document.createTextNode(" · " + [...(r.l.o || []), ...(r.l.in || [])].map((x) => x[0]).slice(0, 3).join(", ")));
+        li.append(bits);
+        // the recipe item on the auction house, when the add-on has seen it there
+        const a = ri && ahPrice(ri);
+        if (a && g !== "trainer") { li.append(el("span", "muted", " · auction house ")); li.append(moneyEl(a.p)); }
+        const kb = knownBy(e);
+        if (kb.knows.length) li.append(document.createTextNode(" "), el("span", "pill known", "Known by " + kb.knows.join(", ")));
+        const wb = el("button", "linkish pp-where", "Where"); wb.type = "button"; wb.setAttribute("aria-expanded", "false");
+        wb.onclick = () => {
+          const open = wb.getAttribute("aria-expanded") === "true"; wb.setAttribute("aria-expanded", String(!open));
+          if (open) { li.querySelector(".pp-where-box")?.remove(); return; }
+          const box = el("div", "pp-where-box"); box.append(learnBlock(e)); li.append(box);
+        };
+        li.append(document.createTextNode(" "), wb);
+        ul.append(li);
+      }
+      gb.append(ul);
+      if (n > 10) { const more = el("button", "linkish", `Show all ${n}`); more.type = "button"; more.onclick = () => { ul.classList.add("all"); more.remove(); }; gb.append(more); }
+      sec.append(gb);
+    }
+    return sec;
+  }
   function renderProfPlan() {
     const box = $("profPlan"); if (!box || !RC.data || !MAT.data) return;
     priceMemo = new Map(); makerMemo = new Map(); memoKn = null; memoAt = Date.now();
@@ -4127,7 +4214,7 @@ details.ab-lv[open] .ab-strip { display: none; }
     for (const [prof, k] of tabs) {
       const b = el("button", "pp-tab"); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(prof === pick));
       if (PROF_ICON[prof]) b.append(iconImg(PROF_ICON[prof]));
-      const t = el("span", "pp-tab-tx"); t.append(el("b", null, prof), el("span", "num muted", k.skill != null ? `${k.skill} / ${k.max || 300}` : "–"));
+      const t = el("span", "pp-tab-tx"); t.append(el("b", null, prof), el("span", "num muted", k.skill != null ? (k.skill >= 300 && RC.data.recipes.some((e) => e.p === prof && e.rg && e.rg.length) ? `${k.skill} · collecting` : `${k.skill} / ${k.max || 300}`) : "–"));
       const m = el("span", "pp-tab-bar"); const f = el("span"); f.style.width = Math.min(100, (k.skill || 0) / 300 * 100) + "%"; m.append(f); t.append(m);
       b.append(t); b.onclick = () => { try { localStorage.setItem("ll-pp-prof", prof); } catch {} renderProfPlan(); };
       bar.append(b);
@@ -4135,6 +4222,7 @@ details.ab-lv[open] .ab-strip { display: none; }
     for (const [prof, k] of kn) {
       if (prof !== pick) continue;
       if (prof === "Fishing" && k.skill != null) { out.push(fishGuide(k)); continue; }
+      if (k.skill != null && k.skill >= 300 && RC.data.recipes.some((e) => e.p === prof && e.rg && e.rg.length)) { out.push(collectGuide(prof, k)); continue; }
       if (k.skill == null || k.skill >= 300) { out.push(el("p", "empty", k.skill >= 300 ? `${prof} is at 300: nothing left to level.` : `No skill recorded for ${prof} yet.`)); continue; }
       const sec = el("div", "pp-prof");
       const isGather = ["Herbalism", "Mining", "Skinning"].includes(prof);
