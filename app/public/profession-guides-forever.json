@@ -1,0 +1,664 @@
+{
+ "Tailoring": {
+  "source": "Wowhead",
+  "steps": [
+   {
+    "from": 1,
+    "to": 43,
+    "mats": [
+     [
+      2589,
+      108,
+      "Linen Cloth"
+     ]
+    ],
+    "n": "Bolt of Linen Cloth",
+    "spell": 2963,
+    "crafts": 54,
+    "learn": "Known"
+   },
+   {
+    "from": 43,
+    "to": 45,
+    "mats": [
+     [
+      2996,
+      2,
+      "Bolt of Linen Cloth"
+     ],
+     [
+      2320,
+      2,
+      "Coarse Thread"
+     ]
+    ],
+    "n": "Brown Linen Vest",
+    "spell": 2385,
+    "crafts": 2,
+    "learn": "Trainer"
+   },
+   {
+    "from": 45,
+    "to": 70,
+    "mats": [
+     [
+      2996,
+      33,
+      "Bolt of Linen Cloth"
+     ],
+     [
+      2320,
+      33,
+      "Coarse Thread"
+     ]
+    ],
+    "n": "Linen Belt",
+    "spell": 8776,
+    "crafts": 33,
+    "learn": "Trainer"
+   },
+   {
+    "from": 70,
+    "to": 75,
+    "mats": [
+     [
+      2996,
+      14,
+      "Bolt of Linen Cloth"
+     ],
+     [
+      2320,
+      21,
+      "Coarse Thread"
+     ]
+    ],
+    "n": "Reinforced Linen Cape",
+    "spell": 2397,
+    "crafts": 7,
+    "learn": "Trainer"
+   },
+   {
+    "from": 75,
+    "to": 81,
+    "mats": [
+     [
+      2592,
+      36,
+      "Wool Cloth"
+     ]
+    ],
+    "n": "Bolt of Woolen Cloth",
+    "spell": 2964,
+    "crafts": 12,
+    "learn": "Trainer"
+   },
+   {
+    "from": 81,
+    "to": 100,
+    "mats": [
+     [
+      2997,
+      27,
+      "Bolt of Woolen Cloth"
+     ],
+     [
+      2321,
+      27,
+      "Fine Thread"
+     ]
+    ],
+    "n": "Woolen Cape",
+    "spell": 2402,
+    "crafts": 27,
+    "learn": "Trainer"
+   },
+   {
+    "from": 100,
+    "to": 110,
+    "mats": [
+     [
+      4306,
+      40,
+      "Silk Cloth"
+     ]
+    ],
+    "n": "Bolt of Silk Cloth",
+    "spell": 3839,
+    "crafts": 10,
+    "learn": "Trainer"
+   },
+   {
+    "from": 110,
+    "to": 125,
+    "mats": [
+     [
+      2997,
+      57,
+      "Bolt of Woolen Cloth"
+     ],
+     [
+      2321,
+      38,
+      "Fine Thread"
+     ]
+    ],
+    "n": "Double-stitched Woolen Shoulders",
+    "spell": 3848,
+    "crafts": 19,
+    "learn": "Trainer"
+   },
+   {
+    "from": 125,
+    "to": 132,
+    "mats": [
+     [
+      4305,
+      14,
+      "Bolt of Silk Cloth"
+     ],
+     [
+      6260,
+      14,
+      "Blue Dye"
+     ],
+     [
+      2321,
+      7,
+      "Fine Thread"
+     ]
+    ],
+    "n": "Azure Silk Hood",
+    "spell": 8760,
+    "crafts": 7,
+    "learn": "Trainer"
+   },
+   {
+    "from": 132,
+    "to": 139,
+    "mats": [
+     [
+      4305,
+      16,
+      "Bolt of Silk Cloth"
+     ],
+     [
+      2321,
+      16,
+      "Fine Thread"
+     ],
+     [
+      3182,
+      16,
+      "Spider's Silk"
+     ]
+    ],
+    "n": "Lesser Wizard's Robe",
+    "spell": 6690,
+    "crafts": 8,
+    "learn": "Trainer"
+   },
+   {
+    "from": 139,
+    "to": 140,
+    "mats": [
+     [
+      4305,
+      3,
+      "Bolt of Silk Cloth"
+     ],
+     [
+      2324,
+      2,
+      "Bleach"
+     ],
+     [
+      2321,
+      1,
+      "Fine Thread"
+     ]
+    ],
+    "n": "Formal White Shirt",
+    "spell": 3871,
+    "crafts": 1,
+    "learn": "Trainer"
+   },
+   {
+    "from": 140,
+    "to": 149,
+    "mats": [
+     [
+      4338,
+      55,
+      "Mageweave Cloth"
+     ]
+    ],
+    "n": "Bolt of Mageweave",
+    "spell": 3865,
+    "crafts": 11,
+    "learn": "Trainer"
+   },
+   {
+    "from": 149,
+    "to": 160,
+    "mats": [
+     [
+      4305,
+      33,
+      "Bolt of Silk Cloth"
+     ],
+     [
+      7067,
+      11,
+      "Elemental Earth"
+     ],
+     [
+      2321,
+      22,
+      "Fine Thread"
+     ]
+    ],
+    "n": "Earthen Vest",
+    "spell": 8764,
+    "crafts": 11,
+    "learn": "Trainer"
+   },
+   {
+    "from": 160,
+    "to": 170,
+    "mats": [
+     [
+      4339,
+      20,
+      "Bolt of Mageweave"
+     ],
+     [
+      7067,
+      20,
+      "Elemental Earth"
+     ],
+     [
+      7070,
+      20,
+      "Elemental Water"
+     ],
+     [
+      7068,
+      20,
+      "Elemental Fire"
+     ],
+     [
+      7069,
+      20,
+      "Elemental Air"
+     ],
+     [
+      4291,
+      20,
+      "Silken Thread"
+     ]
+    ],
+    "n": "Robe of Power",
+    "spell": 8770,
+    "crafts": 10,
+    "learn": "Trainer"
+   },
+   {
+    "from": 170,
+    "to": 180,
+    "mats": [
+     [
+      4339,
+      20,
+      "Bolt of Mageweave"
+     ],
+     [
+      4291,
+      30,
+      "Silken Thread"
+     ]
+    ],
+    "n": "Black Mageweave Vest",
+    "spell": 12048,
+    "crafts": 10,
+    "learn": "Trainer"
+   },
+   {
+    "from": 180,
+    "to": 190,
+    "mats": [
+     [
+      4339,
+      11,
+      "Bolt of Mageweave"
+     ],
+     [
+      6261,
+      11,
+      "Orange Dye"
+     ],
+     [
+      8343,
+      11,
+      "Heavy Silken Thread"
+     ]
+    ],
+    "n": "Orange Mageweave Shirt",
+    "spell": 12061,
+    "crafts": 11,
+    "learn": "Trainer"
+   },
+   {
+    "from": 190,
+    "to": 205,
+    "mats": [
+     [
+      4339,
+      34,
+      "Bolt of Mageweave"
+     ],
+     [
+      8343,
+      34,
+      "Heavy Silken Thread"
+     ]
+    ],
+    "n": "Black Mageweave Gloves",
+    "spell": 12053,
+    "crafts": 17,
+    "learn": "Trainer"
+   },
+   {
+    "from": 205,
+    "to": 214,
+    "mats": [
+     [
+      14047,
+      55,
+      "Runecloth"
+     ]
+    ],
+    "n": "Bolt of Runecloth",
+    "spell": 18401,
+    "crafts": 11,
+    "learn": "Trainer"
+   },
+   {
+    "from": 214,
+    "to": 234,
+    "mats": [
+     [
+      14048,
+      63,
+      "Bolt of Runecloth"
+     ],
+     [
+      14341,
+      21,
+      "Rune Thread"
+     ]
+    ],
+    "n": "Runecloth Belt",
+    "spell": 18402,
+    "crafts": 21,
+    "learn": "Trainer"
+   },
+   {
+    "from": 234,
+    "to": 250,
+    "mats": [
+     [
+      14048,
+      72,
+      "Bolt of Runecloth"
+     ],
+     [
+      14227,
+      18,
+      "Ironweb Spider Silk"
+     ],
+     [
+      14341,
+      18,
+      "Rune Thread"
+     ]
+    ],
+    "n": "Runecloth Cloak",
+    "spell": 18409,
+    "crafts": 18,
+    "learn": "Vendor",
+    "recipe": [
+     14472,
+     "Pattern: Runecloth Cloak"
+    ],
+    "npc": [
+     7940,
+     "Darnall"
+    ]
+   },
+   {
+    "from": 250,
+    "to": 260,
+    "mats": [
+     [
+      14048,
+      48,
+      "Bolt of Runecloth"
+     ],
+     [
+      14227,
+      24,
+      "Ironweb Spider Silk"
+     ],
+     [
+      8170,
+      48,
+      "Rugged Leather"
+     ],
+     [
+      14341,
+      12,
+      "Rune Thread"
+     ]
+    ],
+    "n": "Runecloth Boots",
+    "spell": 18423,
+    "crafts": 12,
+    "learn": "Vendor",
+    "recipe": [
+     14488,
+     "Pattern: Runecloth Boots"
+    ],
+    "npc": [
+     7940,
+     "Darnall"
+    ]
+   },
+   {
+    "from": 260,
+    "to": 280,
+    "mats": [
+     [
+      14048,
+      125,
+      "Bolt of Runecloth"
+     ],
+     [
+      14227,
+      25,
+      "Ironweb Spider Silk"
+     ],
+     [
+      14341,
+      25,
+      "Rune Thread"
+     ]
+    ],
+    "n": "Runecloth Cuffs",
+    "spell": 1257487,
+    "crafts": 25,
+    "learn": "Vendor",
+    "recipe": [
+     254124,
+     "Pattern: Runecloth Cuffs"
+    ],
+    "npc": [
+     266901,
+     "Pexmit"
+    ]
+   },
+   {
+    "from": 280,
+    "to": 285,
+    "mats": [
+     [
+      14048,
+      64,
+      "Bolt of Runecloth"
+     ],
+     [
+      7076,
+      24,
+      "Essence of Earth"
+     ],
+     [
+      12803,
+      24,
+      "Living Essence"
+     ],
+     [
+      14227,
+      16,
+      "Ironweb Spider Silk"
+     ]
+    ],
+    "n": "Wisdom of the Timbermaw",
+    "spell": 23662,
+    "crafts": 8,
+    "learn": "Vendor",
+    "recipe": [
+     19215,
+     "Pattern: Wisdom of the Timbermaw"
+    ],
+    "npc": [
+     11557,
+     "Meilosh",
+     "Horde"
+    ]
+   },
+   {
+    "from": 285,
+    "to": 292,
+    "mats": [
+     [
+      14048,
+      28,
+      "Bolt of Runecloth"
+     ],
+     [
+      14343,
+      7,
+      "Small Brilliant Shard"
+     ],
+     [
+      7082,
+      21,
+      "Essence of Air"
+     ],
+     [
+      14341,
+      42,
+      "Rune Thread"
+     ]
+    ],
+    "n": "Venomspew Gloves",
+    "spell": 1297120,
+    "crafts": 7,
+    "learn": "Vendor",
+    "recipe": [
+     275580,
+     "Pattern: Venomspew Gloves"
+    ],
+    "npc": [
+     15179,
+     "Mishta"
+    ]
+   },
+   {
+    "from": 292,
+    "to": 299,
+    "mats": [
+     [
+      14048,
+      54,
+      "Bolt of Runecloth"
+     ],
+     [
+      14343,
+      9,
+      "Small Brilliant Shard"
+     ],
+     [
+      7082,
+      27,
+      "Essence of Air"
+     ],
+     [
+      14341,
+      54,
+      "Rune Thread"
+     ]
+    ],
+    "n": "Venomspew Cord",
+    "spell": 1297121,
+    "crafts": 9,
+    "learn": "Vendor",
+    "recipe": [
+     275581,
+     "Pattern: Venomspew Cord"
+    ],
+    "npc": [
+     15179,
+     "Mishta"
+    ]
+   },
+   {
+    "from": 299,
+    "to": 300,
+    "mats": [
+     [
+      14048,
+      20,
+      "Bolt of Runecloth"
+     ],
+     [
+      14343,
+      4,
+      "Small Brilliant Shard"
+     ],
+     [
+      7082,
+      12,
+      "Essence of Air"
+     ],
+     [
+      14341,
+      24,
+      "Rune Thread"
+     ]
+    ],
+    "n": "Venomspew Footpads",
+    "spell": 1297122,
+    "crafts": 4,
+    "learn": "Vendor",
+    "recipe": [
+     275582,
+     "Pattern: Venomspew Footpads"
+    ],
+    "npc": [
+     15179,
+     "Mishta"
+    ]
+   }
+  ]
+ }
+}

@@ -468,6 +468,8 @@ table.gbest tr.on td { font-weight: 700; }
 .pp-where-box { margin: 4px 0 8px; }
 .tsm-copy { margin-left: 8px; font-size: .74rem; padding: 1px 8px; font-family: var(--body); letter-spacing: 0; text-transform: none; }
 .tsm-line { font-size: .86rem; }
+.pp-mode { display: flex; gap: 6px; margin: 0 0 8px; } .pp-mode button[aria-pressed="true"] { border-color: var(--brass); color: var(--brass); }
+.pp-stages li.pp-done { color: var(--muted); } .pp-stages li.pp-done a { color: var(--muted); }
 .pp-resale { display: block; font-size: .86rem; color: var(--muted); margin: 0 0 6px; }
 .mk-head { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; margin-bottom: 8px; }
 .mk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
@@ -4981,6 +4983,95 @@ details.ab-lv[open] .ab-strip { display: none; }
     }
     return sec;
   }
+  // ---------- a written guide's steps (Wowhead's, from profession-guides-forever.json, made by
+  // tools/data-build/curate_profession_guide.py from a pasted table): an option beside our planner, per profession ----------
+  const PG = { data: null, loading: false };
+  function loadProfGuides() {
+    if (PG.data || PG.loading) return;
+    PG.loading = true;
+    fetch("profession-guides-forever.json").then((r) => (r.ok ? r.json() : {})).then((d) => { PG.data = d || {}; try { renderProfPlan(); } catch (e) { console.error(e); } }).catch(() => { PG.data = {}; });
+  }
+  const ppMode = (prof) => { try { return localStorage.getItem("ll-pp-mode-" + prof) || "plan"; } catch { return "plan"; } };
+  const heldCount = (name) => heldBy(name).reduce((a, x) => a + x.bags + x.bank, 0);
+  // what's left of each step from your skill: a step you're part way through needs its share of the crafts
+  function guideLeft(G, skill) {
+    return G.steps.map((st) => {
+      const frac = skill >= st.to ? 0 : skill > st.from ? (st.to - skill) / (st.to - st.from) : 1;
+      return { st, frac, crafts: Math.ceil(st.crafts * frac), mats: st.mats.map(([id, q, n]) => [id, Math.ceil(q * frac), n]) };
+    });
+  }
+  // the next steps for the add-on's "next crafts" window, from the guide
+  function guideForGame(G, skill) {
+    const out = [];
+    for (const g of guideLeft(G, skill)) {
+      if (!g.crafts) continue;
+      out.push({ n: g.st.n, crafts: g.crafts, from: Math.max(g.st.from, skill), to: g.st.to, short: g.mats.map(([, q, n]) => [n, Math.max(0, q - heldCount(n))]).filter(([, q]) => q > 0).slice(0, 8) });
+      if (out.length >= 5) break;
+    }
+    return out;
+  }
+  function guideModeSwitch(prof, G) {
+    const bar = el("div", "pp-mode"); bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "Which guide");
+    for (const [m, label] of [["plan", "Our planner"], ["wowhead", `${G.source || "Wowhead"}'s steps`]]) {
+      const b = el("button", "ghost", label); b.type = "button"; b.setAttribute("aria-pressed", String(ppMode(prof) === m));
+      b.onclick = () => { try { localStorage.setItem("ll-pp-mode-" + prof, m); } catch {} renderProfPlan(); };
+      bar.append(b);
+    }
+    return bar;
+  }
+  function guideView(prof, k, G) {
+    const skill = k.skill || 0, box = el("div");
+    box.append(el("p", "hint", `${G.source || "Wowhead"}'s step-by-step ${prof} guide, from your skill (${skill}): what's left of each step, the materials you have on any character, and what's still to get. Its numbers are the guide's; crafts on yellow or green recipes can take more than it says.`));
+    const ol = el("ol", "pp-stages all"), totals = new Map();
+    let n = 0, current = false;
+    for (const g of guideLeft(G, skill)) {
+      const st = g.st, done = !g.crafts, li = el("li", done ? "pp-done" : !current ? "now" : null);
+      if (!done) current = true;
+      li.value = ++n;
+      const head = el("b"); head.append(document.createTextNode(`${st.from}–${st.to}: ${done ? "" : g.crafts + "× "}`), whA("spell", st.spell, st.n, "who"));
+      li.append(head);
+      const known = k.set.has(st.n.toLowerCase());
+      const learn = el("span", "muted");
+      if (done) learn.append(document.createTextNode(" · done"));
+      else if (known || st.learn === "Known") learn.append(document.createTextNode(" · known"));
+      else if (st.learn === "Trainer") { learn.append(document.createTextNode(" · learn at your trainer")); const tp = trainerPrice(st.n); if (tp) learn.append(document.createTextNode(" "), moneyEl(tp.cost)); }
+      else if (st.learn === "Vendor" && st.recipe) {
+        learn.append(document.createTextNode(" · buy "), whA("item", st.recipe[0], st.recipe[1], "who"));
+        if (st.npc) learn.append(document.createTextNode(" from "), whA("npc", st.npc[0], st.npc[1], "who"), document.createTextNode(st.npc[2] ? ` (${st.npc[2]})` : ""));
+      } else if (st.learn) learn.append(document.createTextNode(" · " + st.learn.toLowerCase()));
+      li.append(learn);
+      if (!done) {
+        const d = el("div", "pp-mats");
+        for (const [id, q, nm] of g.mats) {
+          const have = heldCount(nm), t = totals.get(nm) || { id, q: 0 }; t.q += q; totals.set(nm, t);
+          const c = el("span", "pp-mat " + (have >= q ? "have" : "get"));
+          c.append(whA("item", id, nm, "who"), el("span", "num pp-q", ` ×${q}`));
+          if (have) { const st2 = el("span", "pp-st"); st2.append(el("span", "pp-have", `✓ ${Math.min(have, q)} on your characters`)); c.append(st2); }
+          d.append(c);
+        }
+        li.append(d);
+      }
+      ol.append(li);
+    }
+    box.append(ol);
+    // still to get for the rest of the way, after what your characters hold
+    const need = [...totals].map(([nm, t]) => ({ nm, id: t.id, q: Math.max(0, t.q - heldCount(nm)) })).filter((x) => x.q > 0);
+    if (need.length) {
+      const sb = el("div", "pp-buy"); sb.append(el("span", "label", "Still to get for the rest of the way "), tsmButton(need.map((x) => String(x.id)), "materials to get"));
+      const ul = el("ul", "pp-list"); let total = 0, unpriced = 0;
+      for (const x of need.sort((a, b) => b.q - a.q)) {
+        const li = el("li"); li.append(document.createTextNode(`${x.q} × `), whA("item", x.id, x.nm, "who"));
+        const pr = matPrice(x.nm);
+        if (pr) { li.append(el("span", "muted", " · about "), moneyEl(pr.p * x.q), el("span", "muted", ` (${pr.from === "auction" ? "auction house" : pr.from === "made" ? "make them" : "vendor"})`)); total += pr.p * x.q; } else unpriced++;
+        ul.append(li);
+      }
+      sb.append(ul);
+      const f = el("p", "muted"); f.append(document.createTextNode("About "), moneyEl(total), document.createTextNode(` in all at prices you've seen${unpriced ? `, plus ${unpriced} material${unpriced === 1 ? "" : "s"} without a price` : ""}. Bolts and other things you make count at their materials' price where that's cheaper.`));
+      sb.append(f); box.append(sb);
+    }
+    box.append(el("p", "muted", `Steps and numbers from ${G.source || "Wowhead"}'s Forever ${prof} guide.`));
+    return box;
+  }
   function renderProfPlan() {
     const box = $("profPlan"); if (!box || !RC.data || !MAT.data) return;
     priceMemo = new Map(); makerMemo = new Map(); memoKn = null; memoAt = Date.now();
@@ -4994,6 +5085,8 @@ details.ab-lv[open] .ab-strip { display: none; }
     const planCache = new Map(), forGame = {};
     for (const [prof, k] of kn) {
       if (k.skill == null || k.skill >= 300 || !RC.data.recipes.some((e) => e.p === prof && e.rg && e.rg.length) || ["Herbalism", "Mining", "Skinning", "Fishing"].includes(prof)) continue;
+      // the guide you follow sends its next steps to the add-on's "next crafts" window
+      if (PG.data && PG.data[prof] && ppMode(prof) === "wowhead") { forGame[prof] = guideForGame(PG.data[prof], k.skill || 0); continue; }
       const plan = craftPath(prof, k, skip); planCache.set(prof, plan);
       forGame[prof] = plan.stages.filter((g) => !g.milestone).slice(0, 5).map((g) => ({ n: g.e.n, crafts: g.crafts, from: g.from, to: g.to, short: [...g.buy].slice(0, 8) }));
     }
@@ -5035,6 +5128,12 @@ details.ab-lv[open] .ab-strip { display: none; }
         out.push(sec); continue;
       }
       if (!hasRecipes) continue;
+      // a written guide for this profession: switch between it and our planner (remembered per profession)
+      const G = PG.data && PG.data[prof];
+      if (G && G.steps && G.steps.length) {
+        sec.append(guideModeSwitch(prof, G));
+        if (ppMode(prof) === "wowhead") { sec.classList.add("craft"); sec.append(guideView(prof, k, G)); out.push(sec); continue; }
+      }
       const { stages, stop, later } = planCache.get(prof) || craftPath(prof, k, skip);
       sec.classList.add("craft"); sec.append(matSummary(stages));
       // the materials still to get, for TSM's shopping
@@ -6065,7 +6164,7 @@ details.ab-lv[open] .ab-strip { display: none; }
   // what each page loads when it opens (the Ledger loads it for the favourites from that page too)
   function loadFor(v) {
     if (v === "collectables") { loadCollect(); loadBooks(); loadBags(); }
-    if (v === "skills") { loadRecipes(); renderFavor(); loadAhHistory(); }
+    if (v === "skills") { loadRecipes(); renderFavor(); loadAhHistory(); loadProfGuides(); }
     if (v === "dungeons") loadDungeons();
     if (v === "talents") { loadAbilities(); renderGearWorn(); }
     if (v === "settings") loadSettings();
