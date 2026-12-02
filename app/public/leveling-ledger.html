@@ -113,6 +113,8 @@ a { color: var(--brass); }
 .chip.live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
 .health { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -8px; }
 .char-pick { display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; }
+.char-pick-row { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
+.char-fav { padding: 0 6px; font-size: 1rem; line-height: 1.4; color: var(--brass); }
 .char-pick select { font: inherit; font-size: .9rem; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface-2); color: inherit; max-width: 100%; }
 .health:empty { display: none; }
 .health .chip { text-decoration: none; color: var(--muted); }
@@ -1067,7 +1069,7 @@ details.ab-lv[open] .ab-strip { display: none; }
     <span class="where" id="charWhere"></span>
     <span class="label" id="verLabel"></span>
     <button type="button" class="linkish edit-char" id="editChar">Edit character</button>
-    <label class="char-pick" id="charPickWrap" hidden><span class="label">Switch character</span><select id="charPick" aria-label="Switch character"></select></label>
+    <label class="char-pick" id="charPickWrap" hidden><span class="label">Switch character</span><span class="char-pick-row"><select id="charPick" aria-label="Switch character"></select><button type="button" class="ghost char-fav" id="charFav" aria-pressed="false" title="Favourite: listed near the top of this menu">☆</button></span></label>
   </section>
   <nav class="views" aria-label="Pages" id="views">
     <a href="#ledger" data-icon="inv_misc_book_09">Ledger</a>
@@ -2988,8 +2990,17 @@ details.ab-lv[open] .ab-strip { display: none; }
       const row = el("div", "st-char");
       const nm = el("span", "st-char-n"); const ck = classKey(c.cls);
       if (ck) nm.append(iconImg("classicon_" + ck)); nm.append(el("b", ck ? "cls-" + ck : null, slugName(c.character) || c.name));
-      nm.append(el("span", "muted", ` · ${c.level ? "level " + c.level + " " : ""}${c.cls || ""}${c.main ? " · main" : ""}${c.id === (window.LL_CHAR || "") ? " · open now" : ""}`));
+      const ord = charOrder(list), isTop = ord.top === c.id, isFav = !!(((S.charPrefs && S.charPrefs.favs) || {})[c.id]);
+      nm.append(el("span", "muted", ` · ${c.level ? "level " + c.level + " " : ""}${c.cls || ""}${isTop ? " · main (top of the menu)" : isFav ? " · favourite" : ""}${c.main ? " · the hub's own character" : ""}${c.id === (window.LL_CHAR || "") ? " · open now" : ""}`));
       const acts = el("span", "row");
+      if (!isTop) {
+        const mk = el("button", "ghost", "Make main"); mk.type = "button"; mk.title = "Always first in the character menu (it doesn't change which character the hub syncs from Blizzard as its own)";
+        mk.onclick = () => { const favs = { ...((S.charPrefs && S.charPrefs.favs) || {}) }; delete favs[c.id]; saveCharPrefs({ top: c.id, favs }); toast(`${cpName(c)} is your main: first in the character menu.`); };
+        const fv = el("button", "ghost", isFav ? "★ Favourite" : "☆ Favourite"); fv.type = "button"; fv.setAttribute("aria-pressed", String(isFav));
+        fv.title = isFav ? "Listed after your main in the character menu; click to unfavourite" : "List it right after your main in the character menu";
+        fv.onclick = () => toggleCharFav(c.id);
+        acts.append(mk, fv);
+      }
       if (c.id !== (window.LL_CHAR || "")) { const o = el("a", "linkish", "Open"); o.href = location.pathname + "?char=" + c.id + "#ledger"; acts.append(o); }
       const rs = el("button", "ghost", "Reset data"); rs.type = "button";
       rs.title = "Start this character's ledger over from the add-on and Blizzard (a backup is made first). Your to-do list, talent picks, ticks and quest marks stay.";
@@ -3017,16 +3028,43 @@ details.ab-lv[open] .ab-strip { display: none; }
     }));
   }
   // ---------- character switcher ----------
+  // The menu's order (shared/charprefs, per person): your main at the top (the hub's own character until you pick
+  // one), then your favourites, then everyone else, each highest level first.
+  const cpName = (c) => slugName(c.character) || c.name || "";
+  function charOrder(list) {
+    const p = S.charPrefs || {}, favs = p.favs || {};
+    const top = p.top != null && list.some((c) => c.id === p.top) ? p.top : (list.find((c) => c.main) || list[0] || {}).id;
+    const byLv = (a, b) => (b.level || 0) - (a.level || 0) || cpName(a).localeCompare(cpName(b));
+    return { top, main: list.filter((c) => c.id === top), favs: list.filter((c) => c.id !== top && favs[c.id]).sort(byLv), rest: list.filter((c) => c.id !== top && !favs[c.id]).sort(byLv) };
+  }
+  function saveCharPrefs(change) {
+    const p = S.charPrefs || {};
+    S.charPrefs = { top: p.top ?? null, favs: { ...(p.favs || {}) }, ...change, updatedAt: Date.now() };
+    renderCharPick(); renderCharList();
+    if (db && S.canWrite) write(() => db.doc("shared/charprefs").set(S.charPrefs));
+  }
+  const toggleCharFav = (id) => { const favs = { ...((S.charPrefs && S.charPrefs.favs) || {}) }; if (favs[id]) delete favs[id]; else favs[id] = true; saveCharPrefs({ favs }); };
   function renderCharPick() {
     const list = (S.status && S.status.characters) || [];
     const cur = window.LL_CHAR || "";
     if (list.length && !list.some((c) => c.id === cur)) { try { localStorage.setItem("ll-char", ""); } catch {} location.search = ""; return; } // that alt was removed
     $("charPickWrap").hidden = list.length < 2;
     const sel = $("charPick");
-    const label = (c) => (slugName(c.character) || c.name) + (c.level ? ` · ${c.level}${c.cls ? " " + c.cls : ""}` : "");
-    if (sel.options.length !== list.length || [...sel.options].some((o, i) => o.textContent !== label(list[i]))) sel.replaceChildren(...list.map((c) => { const o = el("option", null, label(c)); o.value = c.id; return o; }));
+    const label = (c) => cpName(c) + (c.level ? ` · ${c.level}${c.cls ? " " + c.cls : ""}` : "");
+    const o = charOrder(list);
+    const groups = [["Main", o.main], ["Favourites", o.favs], [o.favs.length ? "Everyone else" : "Characters", o.rest]].filter(([, l]) => l.length);
+    const sig = JSON.stringify(groups.map(([g, l]) => [g, l.map((c) => c.id + "|" + label(c))]));
+    if (sel.dataset.sig !== sig) {
+      sel.dataset.sig = sig;
+      sel.replaceChildren(...groups.map(([g, l]) => { const og = el("optgroup"); og.label = g; og.append(...l.map((c) => { const op = el("option", null, label(c)); op.value = c.id; return op; })); return og; }));
+    }
     sel.value = cur;
+    const fav = !!(((S.charPrefs && S.charPrefs.favs) || {})[cur]), isTop = o.top === cur;
+    const fb = $("charFav");
+    fb.hidden = isTop; fb.textContent = fav ? "★" : "☆"; fb.setAttribute("aria-pressed", String(fav));
+    fb.title = fav ? "Favourite (listed near the top): click to unfavourite" : "Make this character a favourite: listed near the top of this menu";
   }
+  $("charFav").onclick = (ev) => { ev.preventDefault(); toggleCharFav(window.LL_CHAR || ""); };
   $("charPick").onchange = () => { const v = $("charPick").value; try { localStorage.setItem("ll-char", v); } catch {} location.href = location.pathname + (v ? "?char=" + v : "?char=") + location.hash; };
 
   // ---------- health line: one chip per part, each linking to where to fix it ----------
@@ -6889,6 +6927,7 @@ details.ab-lv[open] .ab-strip { display: none; }
     db.doc("state/profprefs").onSnapshot((s) => { S.profPrefs = s.exists ? s.data() : null; try { renderProfPlan(); } catch {} }, () => {});
     db.doc("state/gathers").onSnapshot((s) => { S.gathers = s.exists ? s.data() : null; try { renderGather(); } catch {} }, () => {});
     db.doc("shared/ahprices").onSnapshot((s) => { S.ah = s.exists ? s.data() : null; renderRecipes(); renderMaterials(); ahHistoryChanged(); }, () => {});
+    db.doc("shared/charprefs").onSnapshot((d) => { S.charPrefs = d.exists ? d.data() : null; if (S.status) { renderCharPick(); renderCharList(); } }, () => {});
     db.doc("shared/ahmeta").onSnapshot((s) => { S.ahmeta = s.exists ? s.data() : null; if (AHH.data) renderMarket(); }, () => {});
     db.doc("shared/sales").onSnapshot((s) => { S.sales = s.exists ? s.data() : null; if (AHH.data) renderMarket(); }, () => {});
     db.doc("shared/wealth").onSnapshot((s) => { S.wealth = s.exists ? s.data() : null; if (AHH.data) renderMarket(); }, () => {});
