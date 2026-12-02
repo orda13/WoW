@@ -137,6 +137,19 @@ function mergeInventories(store, data, file) {
     }
     if (changed2) store.set("shared/ahmeta", { items, suffixes, stats, updatedAt: Date.now() });
   }
+  // TradeSkillMaster's prices, read in game through its API (Tsm.lua), per person: the newest per item wins
+  if (data.tsm && data.tsm.items && typeof data.tsm.items === "object") {
+    const cur = store.get("shared/tsm") || {}; const items = { ...(cur.items || {}) }; let n = 0;
+    for (const [id, v] of Object.entries(data.tsm.items)) {
+      if (!/^\d{1,9}$/.test(id) || !v || typeof v !== "object") continue;
+      const at = (Number(v.at) || 0) * 1000;
+      if (items[id] && (items[id].at || 0) >= at) continue;
+      const row = { at };
+      for (const k of ["m", "mb", "h", "rm", "rs", "sr", "spd", "as", "ab"]) if (Number.isFinite(Number(v[k])) && Number(v[k]) > 0) row[k] = Number(v[k]);
+      items[id] = row; n++;
+    }
+    if (n) store.set("shared/tsm", { items, updatedAt: Date.now() });
+  }
   // item names and qualities the add-on has seen
   if (data.items) {
     const items = { ...((store.get("shared/items") || {}).items || {}) };

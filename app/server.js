@@ -222,6 +222,34 @@ const watcher = startWatcher({ targets: (file) => { const t = fileTenant(file), 
   onFile: (data, file) => { const t = fileTenant(file); mergeInventories(t.store, data, file); autoAlts(t, data); }, // every character on every account: gold, bags, bank
   extraFiles: relayFiles });
 
+// ---------- TradeSkillMaster's accounting (lib/tsm.js): this PC's TradeSkillMaster.lua, next to each LevelingLedger.lua
+// the watcher found here (relays send their own extract to /api/relay/tsm) ----------
+const { extractTsm, storeTsm } = require("./lib/tsm");
+const tsmWatched = new Set();
+function readTsmFile(f, why) {
+  fs.readFile(f, "utf8", (err, text) => {
+    if (err) return;
+    try {
+      const d = extractTsm(text), t = fileTenant(f);
+      const n = d.sales.length + d.buys.length + d.expired.length + d.cancelled.length;
+      if (storeTsm(t.store, "This PC/" + path.basename(path.dirname(path.dirname(f))), d)) log(`Read TradeSkillMaster's records (${why}): ${d.sales.length} sales, ${d.buys.length} purchases, ${d.expired.length} expired, ${d.cancelled.length} cancelled of ${n}`);
+    } catch (e) { log("Couldn't read " + f + ": " + e.message); }
+  });
+}
+function scanTsm() {
+  const relayRoots = allTenants().map((t) => t.relayDir);
+  for (const lf of watcher.status.files) {
+    if (relayRoots.some((r) => lf.startsWith(r + path.sep))) continue; // relays send their own
+    const f = path.join(path.dirname(lf), "TradeSkillMaster.lua");
+    if (tsmWatched.has(f) || !fs.existsSync(f)) continue;
+    tsmWatched.add(f); log("Watching " + f);
+    let tmr = null;
+    fs.watchFile(f, { interval: 5000 }, (cur, prev) => { if (cur.mtimeMs && cur.mtimeMs !== prev.mtimeMs) { clearTimeout(tmr); tmr = setTimeout(() => readTsmFile(f, "game saved"), 3000); } });
+    readTsmFile(f, "startup");
+  }
+}
+setTimeout(scanTsm, 3000); setInterval(scanTsm, 5 * 60 * 1000);
+
 // ---------- one-click updates ----------
 // The add-on's folder is found next to the watched SavedVariables file: <game>\_forever_\Interface\AddOns\LevelingLedger
 function addonDir() {
@@ -251,7 +279,7 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
     const p = decodeURIComponent(url.pathname);
     // a relay's service token may only upload and check in; nothing else on the hub
-    if (req.serviceToken && !((p === "/api/relay/upload" && req.method === "POST") || p === "/api/relay/ping" || p === "/api/relay/summary" || p === "/api/relay/version" || p === "/api/relay/bundle")) return send(res, 403, { error: "device tokens can only upload, fetch the character summary and update the relay" });
+    if (req.serviceToken && !((p === "/api/relay/upload" && req.method === "POST") || (p === "/api/relay/tsm" && req.method === "POST") || p === "/api/relay/ping" || p === "/api/relay/summary" || p === "/api/relay/version" || p === "/api/relay/bundle")) return send(res, 403, { error: "device tokens can only upload, fetch the character summary and update the relay" });
     // Writes must carry this header; a page on another site can't add it without being refused by the browser.
     if (req.method !== "GET" && req.method !== "HEAD" && req.headers["x-ledger"] !== "1") return send(res, 403, { error: "missing header" });
     // whose ledger this is: the owner, or a person added in Settings (their own data only)
@@ -359,6 +387,15 @@ const server = http.createServer(async (req, res) => {
       log(`Relay ${device} sent ${account}${t.uid ? " for " + t.label : ""}${same ? " (unchanged)" : ""}`);
       if (!same) watcher.scan(); // a new file is imported now; a changed one within a few seconds
       return send(res, 200, { ok: true, unchanged: same });
+    }
+    // a relay's extract of TradeSkillMaster's accounting (lib/tsm.js), into its person's shared/tsmacct
+    if (p === "/api/relay/tsm" && req.method === "POST") {
+      const device = url.searchParams.get("device") || "", account = url.searchParams.get("account") || "";
+      if (!NAME_OK.test(device) || !NAME_OK.test(account) || /^\.+$/.test(device) || /^\.+$/.test(account)) return send(res, 400, { error: "bad device or account name" });
+      let d; try { d = JSON.parse(await readBody(req, 8 * 1024 * 1024)); } catch { return send(res, 400, { error: "not JSON" }); }
+      const changed = storeTsm(st, `${device}/${account}`, d);
+      if (changed) log(`Relay ${device} sent TradeSkillMaster's records for ${account}${t.uid ? " for " + t.label : ""}`);
+      return send(res, 200, { ok: true, unchanged: !changed });
     }
     // a person added in Settings sees and changes only their own characters
     // a device that has sent data: forget it (its stored files go), or move its files to a person's ledger (for a

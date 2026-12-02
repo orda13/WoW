@@ -267,8 +267,36 @@ function run() {
     const st = readJSON(UPDATE_FILE);
     if (st.pending) { st.pending = false; st.tries = 0; try { fs.writeFileSync(UPDATE_FILE, JSON.stringify(st)); } catch {} log("Relay update to " + st.version + " is running fine"); }
   }, 2 * 60 * 1000);
+  // TradeSkillMaster's accounting, next to each LevelingLedger.lua: only its sales, purchases, expired and cancelled
+  // records go to the hub (lib/tsm.js), never the whole file
+  let tsm = null; try { tsm = require("./lib/tsm"); } catch {}
+  const tsmWatched = new Set();
+  async function sendTsm(f) {
+    try {
+      const d = tsm.extractTsm(fs.readFileSync(f, "utf8")), body = JSON.stringify(d);
+      const hash = crypto.createHash("sha1").update(body).digest("hex");
+      if (state[f] && state[f].hash === hash) return;
+      const q = `device=${encodeURIComponent(cfg.device)}&account=${encodeURIComponent(accountOf(f))}`;
+      const r = await fetch(`${cfg.hubUrl}/api/relay/tsm?${q}`, { method: "POST", headers: headers(cfg, { "Content-Type": "application/json" }), body, redirect: "manual" });
+      if (!r.ok) throw new Error(r.status >= 300 && r.status < 400 ? redirectWhy(r, cfg) : `hub answered ${r.status}`);
+      state[f] = { hash, sentAt: Date.now() }; saveState();
+      log(`Sent TradeSkillMaster's records for ${accountOf(f)} (${d.sales.length} sales, ${d.buys.length} purchases)`);
+    } catch (e) { log(`Couldn't send TradeSkillMaster's records for ${accountOf(f)} (${why(e)}); trying at its next save`); }
+  }
+  function scanTsm() {
+    if (!tsm) return;
+    for (const lf of watched) {
+      const f = path.join(path.dirname(lf), "TradeSkillMaster.lua");
+      if (tsmWatched.has(f) || !fs.existsSync(f)) continue;
+      tsmWatched.add(f); log("Watching " + f);
+      let tmr = null;
+      fs.watchFile(f, { interval: 5000 }, (cur, prev) => { if (cur.mtimeMs && cur.mtimeMs !== prev.mtimeMs) { clearTimeout(tmr); tmr = setTimeout(() => sendTsm(f), 4000); } });
+      sendTsm(f);
+    }
+  }
   log(`Leveling Ledger relay for "${cfg.device}" sending to ${cfg.hubUrl}`);
-  scan();
+  scan(); scanTsm();
+  setInterval(scanTsm, 5 * 60 * 1000);
   if (!watched.size) log("No LevelingLedger.lua found yet; looking again every 5 minutes.");
   setInterval(scan, 5 * 60 * 1000);
   setInterval(() => { if (pending.size && !timer) flush(); }, 60 * 1000);

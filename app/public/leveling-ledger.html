@@ -466,6 +466,8 @@ table.gbest tr.on td { font-weight: 700; }
 .pp-coll-head .pp-coll-bar { flex: 1 0 100%; max-width: 420px; }
 .pp-where { margin-left: 4px; font-size: .82rem; }
 .pp-where-box { margin: 4px 0 8px; }
+.tsm-copy { margin-left: 8px; font-size: .74rem; padding: 1px 8px; font-family: var(--body); letter-spacing: 0; text-transform: none; }
+.tsm-line { font-size: .86rem; }
 .pp-resale { display: block; font-size: .86rem; color: var(--muted); margin: 0 0 6px; }
 .mk-head { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; margin-bottom: 8px; }
 .mk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
@@ -4484,6 +4486,7 @@ details.ab-lv[open] .ab-strip { display: none; }
   }
   function targetsBox() {
     const box = el("div", "mk-box"); box.append(el("h3", null, "Your target prices"));
+    box.querySelector("h3").append(tsmButton(() => Object.keys((S.targets && S.targets.items) || {}), "your targets"));
     const t = Object.entries((S.targets && S.targets.items) || {});
     if (!t.length) { box.append(el("p", "muted", "Set a target on an item's chart (below). Its row here turns green when it's listed at or under the target, and in game the add-on says so in chat while you browse or scan, and on the item's tooltip.")); return box; }
     const rows = t.map(([id, v]) => ({ id, want: v.p, s: ahStats(id) })).sort((a, b) => ((a.s ? a.s.now : Infinity) / a.want) - ((b.s ? b.s.now : Infinity) / b.want));
@@ -4661,10 +4664,40 @@ details.ab-lv[open] .ab-strip { display: none; }
     return wrap;
   }
   // ----- your sales, from the auction house's mail (shared/sales): what sold, what came back, what you made -----
+  // ----- TradeSkillMaster: its prices (shared/tsm, read in game through its API) and its accounting (shared/tsmacct) -----
+  const tsmOf = (id) => { const t = S.tsm && S.tsm.items && S.tsm.items[String(id).split(":")[0]]; return t && Object.keys(t).length > 1 ? t : null; };
+  function tsmLine(id) {
+    const t = tsmOf(id); if (!t) return null;
+    const d = el("div", "rs tsm-line"); d.append(el("span", "label", "TSM "));
+    const bits = [["m", "market"], ["mb", "min buyout"], ["h", "historical"], ["rm", "region market"], ["rs", "region sale avg"], ["as", "your average sale"], ["ab", "your average buy"]].filter(([k]) => t[k] > 0);
+    bits.forEach(([k, lab], i) => { if (i) d.append(document.createTextNode(" · ")); d.append(el("span", "muted", lab + " "), moneyEl(t[k])); });
+    if (t.spd > 0) d.append(el("span", "muted", ` · sells about ${t.spd >= 10 ? Math.round(t.spd) : Math.round(t.spd * 10) / 10} a day in the region`));
+    if (t.sr > 0) d.append(el("span", "muted", ` · ${Math.round((t.sr <= 1 ? t.sr * 100 : t.sr))}% of listings sell`));
+    return d;
+  }
+  // copy item ids as TradeSkillMaster's group import takes them ("i:2589,i:2592"); random-suffix items go in as their base item
+  function copyForTsm(keys, what) {
+    const ids = [...new Set(keys.map((k) => String(k).split(":")[0]).filter((x) => /^\d+$/.test(x)))];
+    if (!ids.length) { toast("Nothing to copy."); return; }
+    const text = ids.map((i) => "i:" + i).join(",");
+    const done = () => toast(`Copied ${ids.length} item${ids.length === 1 ? "" : "s"} (${what}). In TSM: Groups, pick or make a group, Import/Export, Import, paste.`);
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => prompt("Copy this for TSM's group import:", text));
+    else prompt("Copy this for TSM's group import:", text);
+  }
+  function tsmButton(keys, what) { const b = el("button", "ghost tsm-copy", "Copy for TSM"); b.type = "button"; b.title = "Copy these items for TradeSkillMaster's group import"; b.onclick = () => copyForTsm(typeof keys === "function" ? keys() : keys, what); return b; }
+  // TSM's records from every PC (each source once), newest last
+  function tsmAcct() {
+    const src = Object.values((S.tsmAcct && S.tsmAcct.sources) || {}); if (!src.length) return null;
+    const out = { sales: [], buys: [], expired: [], cancelled: [] };
+    for (const s2 of src) for (const k of Object.keys(out)) out[k].push(...(s2[k] || []));
+    return out;
+  }
   function salesTab() {
     const wrap = el("div", "mk-grid");
+    const acct = tsmAcct();
+    if (acct && (acct.sales.length || acct.buys.length)) { wrap.append(tsmSalesBox(acct)); }
     const all = ((S.sales && S.sales.list) || []).filter((e) => e.at > Date.now() - 90 * 86400000);
-    const box = el("div", "mk-box mk-wide"); box.append(el("h3", null, "Your sales, last 90 days"));
+    const box = el("div", "mk-box mk-wide"); box.append(el("h3", null, acct && (acct.sales.length || acct.buys.length) ? "From the auction mail, last 90 days" : "Your sales, last 90 days"));
     if (!all.length) { box.append(el("p", "muted", "Open your mailbox with this version of the add-on: each \"Auction successful\" and \"Auction expired\" letter is noted once (sold with its invoice: price, the auction house's cut). Then Save or /reload.")); wrap.append(box); return wrap; }
     const sold = all.filter((e) => e.k === "s"), gone = all.filter((e) => e.k === "x");
     const gross = sold.reduce((a, e) => a + e.p, 0), cut = sold.reduce((a, e) => a + e.cut, 0);
@@ -4678,6 +4711,30 @@ details.ab-lv[open] .ab-strip { display: none; }
     if (stuck.length) { const p = el("p", "muted"); p.textContent = "Keep coming back (each relist costs a deposit): " + stuck.slice(0, 8).map((r) => `${r.n} (${r.x} back, ${r.s} sold)`).join(", ") + ". Price lower, or sell elsewhere."; box.append(p); }
     wrap.append(box);
     return wrap;
+  }
+  // TSM's records: what sold, came back, was bought; and the flips (bought, then sold) with what they made
+  function tsmSalesBox(a) {
+    const box = el("div", "mk-box mk-wide"); box.append(el("h3", null, "From TradeSkillMaster's records, last 90 days"));
+    const cut = Date.now() / 1000 - 90 * 86400, keep = (l) => l.filter((r) => r.at > cut);
+    const sales = keep(a.sales), buys = keep(a.buys), gone = keep(a.expired);
+    const by = new Map(), row = (id) => { let r = by.get(id); if (!r) by.set(id, (r = { id, sq: 0, sv: 0, bq: 0, bv: 0, x: 0 })); return r; };
+    for (const r of sales) { const x = row(r.id); x.sq += r.q; x.sv += (r.p || 0) * r.q; }
+    for (const r of buys) { const x = row(r.id); x.bq += r.q; x.bv += (r.p || 0) * r.q; }
+    for (const r of gone) row(r.id).x++;
+    const gross = sales.reduce((s2, r) => s2 + (r.p || 0) * r.q, 0), spent = buys.reduce((s2, r) => s2 + (r.p || 0) * r.q, 0);
+    const p = el("p"); p.append(document.createTextNode(`${sales.length} sales for `), moneyEl(gross), document.createTextNode(" (about "), moneyEl(Math.round(gross * 0.95)), document.createTextNode(" after the auction house's cut) · "), document.createTextNode(`${buys.length} purchases for `), moneyEl(spent), document.createTextNode(` · ${gone.length} came back unsold`));
+    box.append(p);
+    const rows = [...by.values()].sort((x, y) => (y.sv * 0.95 - y.bv) - (x.sv * 0.95 - x.bv));
+    box.append(marketTable(["Item", "Sold", "Each, on average", "Came back", "Sells", "Bought", "Paid each", "Made"], rows.slice(0, 25), (r) => {
+      const sold = r.sq ? Math.round(r.sv / r.sq) : 0, paid = r.bq ? Math.round(r.bv / r.bq) : 0, n = Math.min(r.sq, r.bq);
+      const made = r.bq && r.sq ? Math.round(n * (sold * 0.95 - paid)) : Math.round(r.sv * 0.95);
+      const m = el("span", made >= 0 ? "rep-up" : "rep-down"); m.append(document.createTextNode(made < 0 ? "−" : ""), moneyEl(Math.abs(made)));
+      if (r.bq && r.sq) m.title = `On the ${n} bought and sold: sold at ${money(sold)} each less the 5% cut, bought at ${money(paid)}`;
+      const sellsPct = r.sq || r.x ? `${Math.round(r.sq ? (sales.filter((s2) => s2.id === r.id).length / (sales.filter((s2) => s2.id === r.id).length + r.x)) * 100 : 0)}%` : "–";
+      return [itemLink(String(r.id)), String(r.sq || "–"), sold ? moneyEl(sold) : "–", String(r.x || "–"), sellsPct, String(r.bq || "–"), paid ? moneyEl(paid) : "–", m];
+    }));
+    box.append(el("p", "muted", "Made: for items you bought and sold, what the sold ones fetched after the cut less what they cost; otherwise the sales after the cut. TSM's records are read from its saved file on each PC (only these records, never the rest of it)."));
+    return box;
   }
   // ----- gold over time (shared/wealth): all characters' gold, and gold plus what they hold at auction prices -----
   function goldTab() {
@@ -4747,13 +4804,15 @@ details.ab-lv[open] .ab-strip { display: none; }
     const grid = el("div", "mk-grid");
     // buy low
     const bl = el("div", "mk-box"); bl.append(el("h3", null, "Buy low"));
+    bl.querySelector("h3").append(tsmButton(() => buyLowRows().map((r) => r.id), "buy low"));
     const blRows = buyLowRows();
     if (blRows.length) bl.append(marketTable(["Item", "Now", "Usual", "", "Resell gain", "Listed", "Price"], blRows, (r) => { const sh = marketShape(r.id); const st = el("span", sh && sh.steady === "Swings" ? "rep-down" : "muted", sh ? sh.steady : "–"); st.title = sh ? `Its daily lows vary by about ${Math.round(sh.cv * 100)}% over two weeks: steady prices make safer flips` : ""; return [itemLink(r.id), moneyEl(r.s.now), moneyEl(r.s.usual), el("span", "rep-up", pctText(r.s.now, r.s.usual)), moneyEl(r.gain), String(r.s.listed || ""), st]; }));
     else bl.append(el("p", "muted", allDays.size < 5 ? `Needs prices from 5 different days to know what's usual (${allDays.size} so far).` : "Nothing seen lately at 20% or more under its usual price."));
     // sell now
     const sn = el("div", "mk-box"); sn.append(el("h3", null, "Sell now: what you hold"));
+    sn.querySelector("h3").append(tsmButton(() => (S.inv ? sellNowRows() : []).map((r) => r.id), "sell now"));
     const snRows = S.inv ? sellNowRows() : [];
-    if (snRows.length) sn.append(marketTable(["Item", "Held", "Now", "Usual", "", "Worth"], snRows, (r) => { const h = el("span", null, String(r.h.q)); h.title = [...r.h.who].join(", "); return [itemLink(r.id), h, moneyEl(r.s.now), moneyEl(r.s.usual), el("span", "rep-up", pctText(r.s.now, r.s.usual)), moneyEl(r.value)]; }));
+    if (snRows.length) sn.append(marketTable(["Item", "Held", "Now", "Usual", "", "Worth", "TSM"], snRows, (r) => { const h = el("span", null, String(r.h.q)); h.title = [...r.h.who].join(", "); const t = tsmOf(r.id); const tv = t && (t.m || t.as); return [itemLink(r.id), h, moneyEl(r.s.now), moneyEl(r.s.usual), el("span", "rep-up", pctText(r.s.now, r.s.usual)), moneyEl(r.value), tv ? moneyEl(tv) : "–"]; }));
     else sn.append(el("p", "muted", allDays.size < 5 ? `Needs prices from 5 different days (${allDays.size} so far).` : "Nothing your characters hold sells 15% or more above usual right now."));
     // weekdays
     const wk = el("div", "mk-box"); wk.append(el("h3", null, "When prices run low and high"));
@@ -4778,7 +4837,7 @@ details.ab-lv[open] .ab-strip { display: none; }
       const line = el("div", "rs"); line.append(itemLink(pid), document.createTextNode(" · now "), moneyEl(s.now));
       if (s.usual) line.append(document.createTextNode(" · usually "), moneyEl(s.usual), el("span", s.now <= s.usual ? "rep-up" : "rep-down", " " + pctText(s.now, s.usual)));
       line.append(document.createTextNode(" · 30 days "), moneyEl(s.lo30), document.createTextNode("–"), moneyEl(s.hi30), el("span", "muted", ` · seen on ${s.days} day${s.days === 1 ? "" : "s"}`));
-      ic.append(line, priceChart(pid));
+      ic.append(line); const tl = tsmLine(pid); if (tl) ic.append(tl); ic.append(priceChart(pid));
       // a target price for this item: the add-on says when it's listed at or under it
       if (/^\d+$/.test(String(pid))) {
         const tr = el("div", "mk-pick"), ti = el("input"); ti.type = "text"; ti.placeholder = "Target, e.g. 1g 20s"; ti.setAttribute("aria-label", "Target price");
@@ -4978,6 +5037,9 @@ details.ab-lv[open] .ab-strip { display: none; }
       if (!hasRecipes) continue;
       const { stages, stop, later } = planCache.get(prof) || craftPath(prof, k, skip);
       sec.classList.add("craft"); sec.append(matSummary(stages));
+      // the materials still to get, for TSM's shopping
+      const toBuy = [...new Set(stages.flatMap((g) => g.buy ? [...g.buy.keys()] : []))].map((n) => MAT.byName && MAT.byName.get(String(n).toLowerCase())).filter(Boolean).map((m) => String(m.id));
+      if (toBuy.length) { const tb = el("div", "pp-resale"); tb.append(tsmButton(toBuy, "materials to buy"), document.createTextNode(" the materials this plan still needs, for a TSM shopping group")); sec.append(tb); }
       const ol = el("ol", "pp-stages"); let total = 0, shown = 0, crafted = 0, resaleTotal = 0;
       // count what you make as money back (remembered)
       const rs = el("label", "pp-resale"), rcb = el("input"); rcb.type = "checkbox"; rcb.checked = ppResale();
@@ -6927,6 +6989,8 @@ details.ab-lv[open] .ab-strip { display: none; }
     db.doc("state/profprefs").onSnapshot((s) => { S.profPrefs = s.exists ? s.data() : null; try { renderProfPlan(); } catch {} }, () => {});
     db.doc("state/gathers").onSnapshot((s) => { S.gathers = s.exists ? s.data() : null; try { renderGather(); } catch {} }, () => {});
     db.doc("shared/ahprices").onSnapshot((s) => { S.ah = s.exists ? s.data() : null; renderRecipes(); renderMaterials(); ahHistoryChanged(); }, () => {});
+    db.doc("shared/tsm").onSnapshot((d) => { S.tsm = d.exists ? d.data() : null; if (AHH.data) renderMarket(); }, () => {});
+    db.doc("shared/tsmacct").onSnapshot((d) => { S.tsmAcct = d.exists ? d.data() : null; if (AHH.data) renderMarket(); }, () => {});
     db.doc("shared/charprefs").onSnapshot((d) => { S.charPrefs = d.exists ? d.data() : null; if (S.status) { renderCharPick(); renderCharList(); } }, () => {});
     db.doc("shared/ahmeta").onSnapshot((s) => { S.ahmeta = s.exists ? s.data() : null; if (AHH.data) renderMarket(); }, () => {});
     db.doc("shared/sales").onSnapshot((s) => { S.sales = s.exists ? s.data() : null; if (AHH.data) renderMarket(); }, () => {});

@@ -250,7 +250,7 @@ TAXI = {}
 function NumTaxiNodes() return #(TAXI.nodes or {}) end
 function TaxiNodeName(i) return TAXI.nodes[i][1] end
 function TaxiNodeGetType(i) return TAXI.nodes[i][2] end''')
-for f in ('LevelingLedger.lua', 'Shared.lua', 'Alts.lua', 'Break.lua', 'QuestLog.lua', 'QuestiePlan.lua', 'Auction.lua', 'RecipeVendors.lua', 'MrRobot.lua', 'Talents.lua', 'CollectionsData.lua', 'Collections.lua', 'EntranceData.lua', 'Entrances.lua', 'FlightData.lua', 'Flights.lua', 'CraftPlan.lua', 'Sales.lua'):   # the order the .toc loads them; all get the same private table
+for f in ('LevelingLedger.lua', 'Shared.lua', 'Alts.lua', 'Break.lua', 'QuestLog.lua', 'QuestiePlan.lua', 'Auction.lua', 'RecipeVendors.lua', 'MrRobot.lua', 'Talents.lua', 'CollectionsData.lua', 'Collections.lua', 'EntranceData.lua', 'Entrances.lua', 'FlightData.lua', 'Flights.lua', 'CraftPlan.lua', 'Sales.lua', 'Tsm.lua'):   # the order the .toc loads them; all get the same private table
     src = os.environ.get('LL_SHARED') if f == 'Shared.lua' and os.environ.get('LL_SHARED') else os.path.join(ROOT, 'addon', 'LevelingLedger', f)
     L.execute(open(src).read().replace('local ADDON, ns = ...', 'local ADDON, ns = "LevelingLedger", LL_NS'))
 fire = L.eval('function(e, ...) for _, fr in ipairs(FRAMES) do if fr.ev[e] and fr.fn then fr.fn(fr, e, ...) end end end')
@@ -538,6 +538,10 @@ fire('MAIL_SHOW'); L.execute('T = T + 300; MAIL[1][4] = 29.5 - 300 / 86400; MAIL
 print('sales:', [dict(e) for e in L.eval('LL_NS.char().sales').values()])
 # target prices: a scan with an item under its target says so in chat, and the tooltip shows the target
 L.execute('LevelingLedgerShared.targets = { [2449] = 900 }; LevelingLedgerDB.ahScanAt = 0; AHLIST = { { "Earthroot", 10, 800, 2449 } }; LL_NS.ahScan()'); tick()
+# TradeSkillMaster's prices through its API (no Desktop App: only AvgSell/AvgBuy answer), read a few items per frame
+L.execute('''TSM_API = { GetCustomPriceValue = function(src, item) local id = tonumber(item:match("i:(%d+)")); if src == "AvgSell" and id == 2589 then return 18 end; if src == "AvgBuy" and id == 2589 then return 9 end; if src == "DBMarket" then return nil, "no data" end; return nil end }''')
+L.execute('LL_NS.readTsmPrices()'); tick(); tick(); tick()
+print('TSM prices:', {k: dict(v) for k, v in L.eval('LevelingLedgerDB.tsm.items').items()} if L.eval('LevelingLedgerDB.tsm') else None)
 # /ledger perf: memory, saved data sizes, and what took the time since the reload
 L.execute('debugprofilestop = function() return os.clock() * 1000 end; GetAddOnMemoryUsage = function() return 2048 end; UpdateAddOnMemoryUsage = function() end')
 fire('BAG_UPDATE_DELAYED'); fire('BAG_UPDATE_DELAYED'); L.execute('GameTooltip:SetItem("Peacebloom", "|cffffffff|Hitem:2447::::::::13:::::|h[Peacebloom]|h|r")')

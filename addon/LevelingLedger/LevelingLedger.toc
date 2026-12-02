@@ -2,7 +2,7 @@
 ## Title: Leveling Ledger
 ## Notes: Records your play sessions, XP, trainer costs, vendor prices and loot so the Leveling Ledger web page can import them.
 ## Author: Leveling Ledger
-## Version: 1.0.70
+## Version: 1.0.71
 ## SavedVariables: LevelingLedgerDB
 ## OptionalDeps: Questie, AskMrRobotClassic
 
@@ -24,3 +24,4 @@ FlightData.lua
 Flights.lua
 CraftPlan.lua
 Sales.lua
+Tsm.lua
