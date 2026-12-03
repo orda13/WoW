@@ -8,7 +8,11 @@
 # Only the table's facts are kept (skill ranges, recipes, crafts, materials, where a recipe comes from); the paste
 # itself isn't stored, and Wowhead's guide text isn't copied: the few notes that matter are in our own words (NOTES).
 # Columns may be split by tabs or spaces (copying sometimes loses the tabs). Keep the paste outside the repository.
-import json, os, re, sys
+# Guides laid out like Cooking's (a "Materials List", a "Vendor Recipes Required" table and "Skill / Item / Quantity /
+# Materials" rows naming materials without links) go through parse_listed: materials get their ids from the list,
+# recipes from the vendor table, and what opens the next range (a book to buy, a quest) becomes the step's "unlock":
+#   { "kind": "book" | "quest", "id", "n", "npcs"?, "items"?: [[itemId, qty, name]], "level"? }
+import difflib, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', '..', 'app', 'public', 'profession-guides-forever.json')
@@ -74,11 +78,100 @@ def parse(text):
         steps.append(st)
     return steps
 
+ALLIANCE = ('Stormwind', 'Goldshire', 'Elwynn', 'Ironforge', 'Darnassus', 'Exodar', 'Ashenvale', 'Teldrassil', 'Dun Morogh')
+HORDE = ('Thunder Bluff', 'Orgrimmar', 'Undercity', 'Silvermoon', 'Desolace', 'Durotar', 'Mulgore')
+ANY = r'\[([^\]]+)\]\(' + WH + r'(spell|item|npc|quest)=(\d+)[^)]*\)'
+
+def clean(name):
+    # Wowhead's copied links repeat their text for the icon ("Raw Smallfish Raw Smallfish")
+    w = name.split(' ')
+    h = len(w) // 2
+    return ' '.join(w[:h]) if len(w) % 2 == 0 and w[:h] == w[h:] else name
+
+def parse_listed(text):
+    lines = text.splitlines()
+    # materials: "52 [Raw Brilliant Smallfish ...](item=6291)" under "Materials List"
+    mats = {}
+    for q, name, kind, i in LINK.findall(text.split('Vendor Recipes', 1)[0]):
+        if kind == 'item': mats[clean(name)] = int(i)
+    # vendor recipes: each "[Recipe: X](item=…) <skill> <vendors> <locations>" up to the next recipe or the steps
+    vend, npcIds = [], {}
+    for name, kind, i in re.findall(ANY, text):
+        if kind == 'npc': npcIds.setdefault(clean(name), int(i))
+    vt = text.split('Vendor Recipes', 1)[1] if 'Vendor Recipes' in text else ''
+    vt = re.split(r'\n\s*Skill\s+Item', vt)[0]
+    for chunk in re.split(r'(?=\[(?:Recipe|Pattern|Formula|Schematic|Plans|Manual): )', vt)[1:]:
+        m = re.match(ANY + r'\s+(\d+)', chunk)
+        if not m or m.group(2) != 'item': continue
+        rest = chunk[m.end():]
+        names = []
+        for line in rest.splitlines():
+            for cell in line.split('\t'):
+                c = cell.strip()
+                for nm, kind, i in re.findall(ANY, c):
+                    if kind == 'npc': names.append((nm, int(i), '(Neutral)' in c))
+                if c in npcIds: names.append((c, npcIds[c], False))
+        places = [w for w in re.findall(r'(?:^|\t)([A-Z][^\t\n/]*?)(?=\t|\n|$)', rest, re.M) if w.strip() and w.strip() not in npcIds and not w.startswith('/way')]
+        npcs = []
+        for k, (nm, i, neutral) in enumerate(names):
+            pl = places[k] if k < len(places) else ''
+            fac = None if neutral else 'Alliance' if any(a in pl for a in ALLIANCE) else 'Horde' if any(h in pl for h in HORDE) else ('Alliance', 'Horde')[k] if len(names) == 2 else None
+            npcs.append([i, nm] + ([fac] if fac else []))
+        rn = clean(m.group(1))
+        vend.append({'item': int(m.group(3)), 'name': rn, 'dish': re.sub(r'^\w+: ', '', rn), 'skill': int(m.group(4)), 'npcs': npcs})
+    # steps: "1 - 50 [Dish](spell=…)" then the crafts, then "52 Raw …"; prose between tables can open the next range
+    steps, unlock, last = [], None, None
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        bm = re.search(r'from (\d+) to (\d+), you will need ' + ANY, line)
+        if bm and bm.group(4) == 'item':
+            npcs = []
+            for l2 in lines[i + 1:i + 8]:
+                fm = re.match(r'\s*(Alliance|Horde)\b.*?' + ANY, l2)
+                if fm and fm.group(3) == 'npc': npcs.append([int(fm.group(4)), clean(fm.group(2)), fm.group(1)])
+            unlock = {'kind': 'book', 'id': int(bm.group(5)), 'n': clean(bm.group(3)), 'at': int(bm.group(1))}
+            if npcs: unlock['npcs'] = npcs
+        qm = re.search(r'(?:character )?level (\d+) and \w+ level (\d+), ' + ANY + r'.*?' + ANY, line)
+        if qm and qm.group(4) == 'npc' and qm.group(7) == 'quest':
+            items = []
+            for l2 in lines[i + 1:i + 10]:
+                im = re.match(r'\s*(\d+)x\s*' + ANY, l2)
+                if im and im.group(3) == 'item': items.append([int(im.group(4)), int(im.group(1)), clean(im.group(2))])
+            unlock = {'kind': 'quest', 'id': int(qm.group(8)), 'n': clean(qm.group(6)), 'level': int(qm.group(1)), 'at': int(qm.group(2)),
+                      'npcs': [[int(qm.group(5)), clean(qm.group(3))]], 'items': items}
+        rm = re.match(r'^\s*(\d+)\s*[–-]\s*(\d+)\s+' + ANY, line)
+        if rm and rm.group(4) == 'spell':
+            lo, hi, dish, spell = int(rm.group(1)), int(rm.group(2)), clean(rm.group(3)), int(rm.group(5))
+            j, crafts, mlist = i + 1, None, []
+            while j < len(lines) and not re.match(r'^\s*\d+\s*[–-]\s*\d+\s', lines[j]) and not re.search(r'\[', lines[j]):
+                t = lines[j].strip()
+                if re.fullmatch(r'\d+', t) and crafts is None: crafts = int(t)
+                else:
+                    for q, nm in re.findall(r'(\d+)\s+([A-Z][^\t\d]*?)(?=\s+\d+\s|\t|$)', t):
+                        nm = nm.strip()
+                        if nm in mats: mlist.append([mats[nm], int(q), nm])
+                j += 1
+            st = {'from': lo, 'to': hi, 'n': dish, 'spell': spell, 'crafts': crafts or hi - lo, 'mats': mlist}
+            v = max(vend, key=lambda x: difflib.SequenceMatcher(None, x['dish'].lower(), dish.lower()).ratio(), default=None)
+            if v and difflib.SequenceMatcher(None, v['dish'].lower(), dish.lower()).ratio() >= 0.85 and v['skill'] <= lo:
+                st['learn'] = 'Known' if last == dish else 'Vendor'
+                if last != dish: st['recipe'], st['npcs'] = [v['item'], v['name']], v['npcs']
+            else:
+                st['learn'] = 'Known' if last == dish else 'Trainer'
+            if unlock and unlock['at'] == lo:
+                st['unlock'] = {k: x for k, x in unlock.items() if k != 'at'}; unlock = None
+            steps.append(st); last = dish
+            i = j; continue
+        i += 1
+    return steps
+
 def main():
     if len(sys.argv) != 3: sys.exit('usage: curate_profession_guide.py <Profession> <pasted table file>')
     prof, path = sys.argv[1], sys.argv[2]
-    steps = parse(open(path, encoding='utf-8').read())
-    if not steps: sys.exit('No steps found: paste the table with its links (the "Skill / Recipe / Crafts / Materials / Learned From" rows).')
+    text = open(path, encoding='utf-8').read()
+    steps = parse_listed(text) if re.search(r'^\s*Skill\s+Item\b', text, re.M) else parse(text)
+    if not steps: sys.exit('No steps found: paste the table with its links (the "Skill / Recipe / Crafts / Materials / Learned From" rows, or the Cooking guide\'s "Skill / Item / Quantity / Materials").')
     data = json.load(open(OUT, encoding='utf-8')) if os.path.exists(OUT) else {}
     data[prof] = {'source': 'Wowhead', 'steps': steps}
     json.dump(data, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)

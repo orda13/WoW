@@ -3335,5 +3335,220 @@
     ]
    }
   ]
+ },
+ "Cooking": {
+  "source": "Wowhead",
+  "steps": [
+   {
+    "from": 1,
+    "to": 50,
+    "n": "Brilliant Smallfish",
+    "spell": 7751,
+    "crafts": 52,
+    "mats": [
+     [
+      6291,
+      52,
+      "Raw Brilliant Smallfish"
+     ]
+    ],
+    "learn": "Vendor",
+    "recipe": [
+     6325,
+     "Recipe: Brilliant Smallfish"
+    ],
+    "npcs": [
+     [
+      5494,
+      "Catherine Leland",
+      "Alliance"
+     ],
+     [
+      3029,
+      "Sewa Mistrunner",
+      "Horde"
+     ]
+    ]
+   },
+   {
+    "from": 50,
+    "to": 100,
+    "n": "Longjaw Mud Snapper",
+    "spell": 7753,
+    "crafts": 55,
+    "mats": [
+     [
+      6289,
+      55,
+      "Raw Longjaw Mud Snapper"
+     ]
+    ],
+    "learn": "Vendor",
+    "recipe": [
+     6328,
+     "Recipe: Longjaw Mud Snapper"
+    ],
+    "npcs": [
+     [
+      66,
+      "Tharynn Bouden",
+      "Alliance"
+     ],
+     [
+      3027,
+      "Naal Mistrunner",
+      "Horde"
+     ]
+    ]
+   },
+   {
+    "from": 100,
+    "to": 150,
+    "n": "Bristle Whisker Catfish",
+    "spell": 7755,
+    "crafts": 55,
+    "mats": [
+     [
+      6308,
+      55,
+      "Raw Bristle Whisker Catfish"
+     ]
+    ],
+    "learn": "Vendor",
+    "recipe": [
+     6330,
+     "Recipe: Bristle Whisker Catfish"
+    ],
+    "npcs": [
+     [
+      5494,
+      "Catherine Leland",
+      "Alliance"
+     ],
+     [
+      3027,
+      "Naal Mistrunner",
+      "Horde"
+     ]
+    ]
+   },
+   {
+    "from": 150,
+    "to": 175,
+    "n": "Bristle Whisker Catfish",
+    "spell": 7755,
+    "crafts": 65,
+    "mats": [
+     [
+      6308,
+      65,
+      "Raw Bristle Whisker Catfish"
+     ]
+    ],
+    "learn": "Known",
+    "unlock": {
+     "kind": "book",
+     "id": 16072,
+     "n": "Expert Cookbook",
+     "npcs": [
+      [
+       3955,
+       "Shandrina",
+       "Alliance"
+      ],
+      [
+       12033,
+       "Wulan",
+       "Horde"
+      ]
+     ]
+    }
+   },
+   {
+    "from": 175,
+    "to": 225,
+    "n": "Mithril Headed Trout",
+    "spell": 20916,
+    "crafts": 55,
+    "mats": [
+     [
+      8365,
+      55,
+      "Raw Mithril Head Trout"
+     ]
+    ],
+    "learn": "Vendor",
+    "recipe": [
+     17062,
+     "Recipe: Mithril Head Trout"
+    ],
+    "npcs": [
+     [
+      5162,
+      "Tansy Puddlefizz",
+      "Alliance"
+     ],
+     [
+      3333,
+      "Shankys",
+      "Horde"
+     ]
+    ]
+   },
+   {
+    "from": 225,
+    "to": 300,
+    "n": "Spotted Yellowtail",
+    "spell": 18238,
+    "crafts": 130,
+    "mats": [
+     [
+      4603,
+      130,
+      "Raw Spotted Yellowtail"
+     ]
+    ],
+    "learn": "Vendor",
+    "recipe": [
+     13939,
+     "Recipe: Spotted Yellowtail"
+    ],
+    "npcs": [
+     [
+      8137,
+      "Gikkix"
+     ]
+    ],
+    "unlock": {
+     "kind": "quest",
+     "id": 6610,
+     "n": "Clamlette Surprise",
+     "level": 35,
+     "npcs": [
+      [
+       8125,
+       "Dirge Quikcleave"
+      ]
+     ],
+     "items": [
+      [
+       12207,
+       12,
+       "Giant Egg"
+      ],
+      [
+       7974,
+       10,
+       "Zesty Clam Meat"
+      ],
+      [
+       8932,
+       20,
+       "Alterac Swiss"
+      ]
+     ]
+    }
+   }
+  ]
  }
 }

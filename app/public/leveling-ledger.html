@@ -5116,6 +5116,35 @@ details.ab-lv[open] .ab-strip { display: none; }
       const rc = !known && st.learn !== "Known" ? guideRecipeCost(st, prof) : null;
       if (rc) { li.append(document.createTextNode(" ")); li.append(moneyEl(rc.p)); li.append(el("span", "muted", ` (${rc.from})`)); recipes += rc.p; }
       if (st.note) li.append(el("div", st.tool ? "pp-note pp-tool" : "pp-note", (st.tool ? "🔧 " : "") + st.note.charAt(0).toUpperCase() + st.note.slice(1) + "."));
+      // what opens this range (Cooking's cookbook to buy, or a quest), until your skill is past it
+      const u = st.unlock;
+      if (u && skill <= st.from) {
+        const d = el("div", "pp-note pp-tool"), fac = myFaction();
+        const npcs = (u.npcs || []).filter((x) => !x[2] || x[2] === fac);
+        const who = (list) => list.forEach((x, i) => d.append(document.createTextNode(i ? " or " : ""), whA("npc", x[0], x[1], "who")));
+        if (u.kind === "book") {
+          d.append(document.createTextNode(`🔒 Past ${st.from} you need the `), whA("item", u.id, u.n, "who"));
+          if (npcs.length) { d.append(document.createTextNode(": buy it from ")); who(npcs); }
+          const a = ahPrice(u.id);
+          if (a) { d.append(document.createTextNode(", or at the auction house for ")); d.append(moneyEl(a.p)); recipes += a.p; }
+          d.append(document.createTextNode("."));
+        } else if (u.kind === "quest") {
+          d.append(document.createTextNode(`🔒 Past ${st.from}, do `), whA("quest", u.id, u.n, "who"));
+          if (npcs.length) { d.append(document.createTextNode(" for ")); who(npcs); }
+          d.append(document.createTextNode(u.level ? ` (from level ${u.level})` : ""));
+          if ((u.items || []).length) {
+            d.append(document.createTextNode(": bring "));
+            u.items.forEach(([id, q, nm], i) => {
+              d.append(document.createTextNode(i ? ", " : ""), whA("item", id, nm, "who"), el("span", "num pp-q", ` ×${q}`));
+              const pr = matPrice(nm);
+              if (pr) { d.append(document.createTextNode(" (")); d.append(moneyEl(pr.p * q)); d.append(document.createTextNode(")")); all += pr.p * q; }
+              const t = totals.get(nm) || { id, q: 0 }; t.q += q; totals.set(nm, t);
+            });
+          }
+          d.append(document.createTextNode("."));
+        }
+        li.append(d);
+      }
       // the materials, each priced at its cheapest, and the step's cost
       if (st.mats.length) {
         const d = el("div", "pp-mats"); let stepCost = 0, stepMissing = 0;
