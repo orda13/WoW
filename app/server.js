@@ -92,6 +92,9 @@ async function json(req) { const t = await readBody(req); const v = t ? JSON.par
 
 // ---------- Blizzard sync schedule ----------
 const bcfg = config.blizzard;
+// the auction house straight from Blizzard's API, hourly while it's on (Settings → Blizzard; lib/blizzardah.js)
+const blizzAh = require("./lib/blizzardah");
+blizzAh.schedule(store, () => bcfg || {}, ahHistory, log);
 // ---------- people and their characters ----------
 // The owner (this PC and the emails in Remote access) and each person added in Settings; each has a view of the store,
 // a main character and alts, and a relay folder. tenantOf(null) is the owner.
@@ -285,7 +288,7 @@ const server = http.createServer(async (req, res) => {
     // whose ledger this is: the owner, or a person added in Settings (their own data only)
     const t = tenantOf(tenantFor(config, req)), st = t.store;
     // hub-wide things are the owner's alone
-    const ownerOnly = /^\/api\/(backups|update|journal\/check|import-now|relay\/device)(\/|$)/.test(p) || (p === "/api/settings" && req.method !== "GET" && req.method !== "PUT");
+    const ownerOnly = /^\/api\/(backups|update|journal\/check|import-now|relay\/device|blizzard\/ah)(\/|$)/.test(p) || (p === "/api/settings" && req.method !== "GET" && req.method !== "PUT");
     if (t.uid && ownerOnly) return send(res, 403, { error: "only the hub's owner can do that" });
 
     if (p === "/" || p === "/index.html" || p === "/leveling-ledger.html") return send(res, 200, page(), "text/html; charset=utf-8");
@@ -481,6 +484,28 @@ const server = http.createServer(async (req, res) => {
       if (altsChanged) { watcher.importNow(); sync("characters changed"); }
       log("Settings saved: " + changed.join(", ") + (req.userEmail ? " (by " + req.userEmail + ")" : ""));
       return send(res, 200, { ok: true, changed, settings: publicView(config, isLocal) });
+    }
+    // the auction house from Blizzard: what's set and how the last pull went, a test of what Blizzard offers, the choice, a pull now
+    if (p === "/api/blizzard/ah" && req.method === "GET") return send(res, 200, { config: (bcfg && bcfg.ah) || {}, status: blizzAh.getStatus() });
+    if (p === "/api/blizzard/ah/test" && req.method === "POST") {
+      if (!bcfg || !bcfg.clientId || !bcfg.clientSecret) return send(res, 400, { ok: false, message: "Add your Blizzard keys first." });
+      try { return send(res, 200, await blizzAh.test(bcfg)); } catch (e) { return send(res, 200, { ok: false, message: e.message }); }
+    }
+    if (p === "/api/blizzard/ah" && req.method === "POST") {
+      const b = await json(req), cur = (bcfg && bcfg.ah) || {};
+      const next = { ...cur, on: !!b.on, realm: Number(b.realm) > 0 ? Math.floor(Number(b.realm)) : null, house: Number(b.house) > 0 ? Math.floor(Number(b.house)) : null };
+      if (typeof b.namespace === "string" && /^[a-z0-9-]{3,40}$/.test(b.namespace)) next.namespace = b.namespace;
+      if (next.on && !next.realm) return send(res, 400, { ok: false, message: "Pick a realm first." });
+      const draft = JSON.parse(JSON.stringify(config)); draft.blizzard = { ...(draft.blizzard || {}), ah: next };
+      try { saveConfig(CONFIG_FILE, draft); } catch (e) { return send(res, 500, { ok: false, message: "Couldn't save config.json: " + e.message }); }
+      bcfg.ah = next;
+      log(`Auction house from Blizzard: ${next.on ? `on (realm ${next.realm}${next.house ? ", house " + next.house : ""})` : "off"}`);
+      if (next.on) blizzAh.pull(store, bcfg, ahHistory, log).catch(() => {});
+      return send(res, 200, { ok: true, config: next });
+    }
+    if (p === "/api/blizzard/ah/pull" && req.method === "POST") {
+      if (!bcfg || !(bcfg.ah && bcfg.ah.realm)) return send(res, 400, { ok: false, message: "Pick a realm first." });
+      return send(res, 200, await blizzAh.pull(store, bcfg, ahHistory, log).catch((e) => ({ ok: false, message: e.message })));
     }
     if (p === "/api/journal/check" && req.method === "POST") { checkJournal(store, bcfg, log); return send(res, 200, { ok: true }); }
     if (p === "/api/sync" && req.method === "POST") {

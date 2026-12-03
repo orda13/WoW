@@ -561,6 +561,11 @@ label.btnlike:hover { border-color: var(--muted); }
 .st-form { display: flex; flex-direction: column; gap: 16px; }
 .st-group { border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px 14px; margin: 0; min-width: 0; }
 .st-group legend { padding: 0 6px; font-weight: 600; }
+.st-ah-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
+.st-ah-on { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.st-ah-on input { width: auto; margin: 0; }
+.st-ah-list { margin: 8px 0 0; padding-left: 18px; }
+.st-ah-list:empty { display: none; }
 .st-group .form-grid { margin-top: 8px; }
 .st-err { color: var(--bad, #b3261e); font-size: .82rem; }
 .st-err:empty { display: none; }
@@ -1127,6 +1132,25 @@ details.ab-lv[open] .ab-strip { display: none; }
           <label class="field"><span class="label">Character</span><input id="stCharacter" spellcheck="false" placeholder="talwyn-orda"><span class="st-err" data-for="character"></span></label>
           <label class="field"><span class="label">Check Blizzard every (hours)</span><input id="stSyncEvery" type="number" min="1" max="24" step="0.5"><span class="st-err" data-for="syncEveryHours"></span></label>
         </div>
+      </fieldset>
+      <fieldset class="st-group owner-only" id="stAhGroup">
+        <legend>Auction house from Blizzard</legend>
+        <p class="hint">Blizzard publishes a snapshot of every auction house about once an hour (it's where sites like Undermine Exchange get their prices). The hub can fetch it with your keys above, so prices stay fresh without a scan in game: each snapshot goes into the price history and the Market beside your scans. Test first to see what Blizzard offers for WoW Forever.</p>
+        <div class="st-ah-row">
+          <button type="button" id="ahTest" class="ghost">Test auction house access</button>
+          <span class="hint" id="ahTestNote"></span>
+        </div>
+        <div class="form-grid" id="ahPick" hidden>
+          <label class="field"><span class="label">Realm (ruleset)</span><select id="ahRealm"></select></label>
+          <label class="field"><span class="label">Auction house</span><select id="ahHouse"></select></label>
+          <label class="st-ah-on"><input type="checkbox" id="ahOn"> Fetch it every hour</label>
+        </div>
+        <div class="st-ah-row">
+          <button type="button" id="ahSave" hidden>Save auction house choice</button>
+          <button type="button" id="ahPull" class="ghost" hidden>Fetch now</button>
+          <span class="hint" id="ahStatus"></span>
+        </div>
+        <ul class="st-ah-list hint" id="ahFound"></ul>
       </fieldset>
       <fieldset class="st-group" id="stCharGroup">
         <legend>Characters</legend>
@@ -3200,7 +3224,62 @@ details.ab-lv[open] .ab-strip { display: none; }
   async function loadSettings() {
     try { stFill(await (await fetch("/api/settings")).json()); $("stNote").textContent = ""; }
     catch { $("stNote").textContent = "Couldn't load settings."; }
-    stWatch(); loadUpdate(false);
+    stWatch(); loadUpdate(false); loadBlizzAh();
+  }
+  // ---------- the auction house from Blizzard's API (server: lib/blizzardah.js) ----------
+  const BA = { realms: null, config: {} };
+  const baPost = (url, body) => fetch(url, { method: "POST", headers: { "X-Ledger": "1", "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined }).then((r) => r.json());
+  function baStatus(stt) {
+    const n = $("ahStatus"); if (!n) return;
+    if (!stt || !stt.at) { n.textContent = BA.config.on ? "On; the first fetch runs a minute after the hub starts." : ""; return; }
+    const when = new Date(stt.at).toLocaleString(), snap = stt.snapshot ? ` · snapshot from ${new Date(stt.snapshot).toLocaleString()}` : "";
+    n.textContent = `${BA.config.on ? "On" : "Off"} · last fetch ${when}: ${stt.ok ? stt.message : "failed: " + stt.message}${snap}`;
+  }
+  function baRender() {
+    const c = BA.config, R = BA.realms;
+    const pick = $("ahPick"), save = $("ahSave"), pull = $("ahPull");
+    const have = (R && R.some((r) => r.style)) || c.realm;
+    pick.hidden = save.hidden = !have; pull.hidden = !c.realm;
+    if (!have) return;
+    const rs = R ? R.filter((r) => r.style) : [{ id: c.realm, names: [], style: c.house ? "classic" : "retail", houses: c.house ? [{ id: c.house, name: "House " + c.house }] : null }];
+    $("ahRealm").replaceChildren(...rs.map((r) => { const o = el("option", null, `${r.names.length ? r.names.join(", ") : "Realm"} (${r.id})`); o.value = r.id; return o; }));
+    if (c.realm && rs.some((r) => r.id === c.realm)) $("ahRealm").value = c.realm;
+    const fillHouses = () => {
+      const r = rs.find((x) => String(x.id) === $("ahRealm").value) || rs[0];
+      const hs = r && r.houses ? r.houses : null;
+      $("ahHouse").replaceChildren(...(hs ? hs.map((h) => { const o = el("option", null, h.name); o.value = h.id; return o; }) : [Object.assign(el("option", null, "The realm's one auction house"), { value: "" })]));
+      if (hs && c.house && hs.some((h) => h.id === c.house)) $("ahHouse").value = c.house;
+      else if (hs) { const mine = hs.find((h) => new RegExp(myFaction() || "^$", "i").test(h.name)); if (mine) $("ahHouse").value = mine.id; }
+    };
+    $("ahRealm").onchange = fillHouses; fillHouses();
+    $("ahOn").checked = !!c.on;
+  }
+  async function loadBlizzAh() {
+    if (!$("ahTest") || document.body.classList.contains("is-person")) return;
+    try { const r = await (await fetch("/api/blizzard/ah")).json(); BA.config = r.config || {}; baRender(); baStatus(r.status); } catch {}
+    $("ahTest").onclick = async () => {
+      $("ahTest").disabled = true; $("ahTestNote").textContent = "Asking Blizzard… (this can take a minute)"; $("ahFound").replaceChildren();
+      try {
+        const r = await baPost("/api/blizzard/ah/test");
+        BA.realms = r.realms || [];
+        $("ahTestNote").textContent = (r.ok ? "✓ " : "✗ ") + (r.message || "") + (r.namespace ? ` (${r.namespace})` : "");
+        $("ahFound").replaceChildren(...(r.realms || []).map((x) => el("li", null, `${x.names.length ? x.names.join(", ") : "Realm"} (${x.id}): ${x.style === "classic" ? "houses " + x.houses.map((h) => h.name).join(", ") : x.style === "retail" ? `${x.auctions} auctions` : "no auctions"}`)),
+          ...(r.commodities != null ? [el("li", null, `Region-wide commodities: ${r.commodities} auctions`)] : []), ...(r.notes || []).map((t) => el("li", "muted", t)));
+        baRender();
+      } catch { $("ahTestNote").textContent = "Couldn't reach the hub."; }
+      $("ahTest").disabled = false;
+    };
+    $("ahSave").onclick = async () => {
+      const r = await baPost("/api/blizzard/ah", { on: $("ahOn").checked, realm: $("ahRealm").value, house: $("ahHouse").value });
+      if (!r.ok) { toast(r.message || "Couldn't save."); return; }
+      BA.config = r.config; baRender(); toast(r.config.on ? "Saved: the hub fetches the auction house every hour (the first fetch is running now)." : "Saved.");
+      setTimeout(async () => { try { baStatus((await (await fetch("/api/blizzard/ah")).json()).status); } catch {} }, 8000);
+    };
+    $("ahPull").onclick = async () => {
+      $("ahPull").disabled = true; $("ahStatus").textContent = "Fetching…";
+      try { const r = await baPost("/api/blizzard/ah/pull"); baStatus(r); } catch { $("ahStatus").textContent = "Couldn't reach the hub."; }
+      $("ahPull").disabled = false;
+    };
   }
   // the owner's list of people with their own ledger: email, their characters so far, their device tokens
   function renderPeople(canEdit) {
