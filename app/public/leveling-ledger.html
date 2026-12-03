@@ -3576,6 +3576,7 @@ details.ab-lv[open] .ab-strip { display: none; }
   function loadRecipes() {
     if (RC.data || RC.loading) { renderRecipes(); return; }
     RC.loading = true;
+    loadProfGuides(); // where Wowhead's guides start using a recipe tells when it can be learned (learnInfo)
     fetch("recipebook-forever.json").then((r) => r.json()).then((d) => {
       RC.data = d;
       for (const e of d.recipes) { e._k = learnKinds(e); e._hay = null; }
@@ -3697,8 +3698,29 @@ details.ab-lv[open] .ab-strip { display: none; }
     return box;
   }
   // Skill-up color for a recipe at a given skill: learn → orange → yellow → green → grey
-  // Skill needed to learn: from the recipe item, or estimated for trainer recipes (they unlock about 25 points before yellow)
-  const learnAt = (e) => e.sk || (e.su ? Math.max(1, e.su[0] - 25) : 1);
+  // Skill needed to learn, best source first: what your trainer showed (the add-on records each recipe's required skill),
+  // the recipe item's own requirement, the skill where Wowhead's leveling guide starts using it, and only then an
+  // estimate (about 25 before yellow; Forever's tables don't carry trainer requirements, and the gap varies)
+  let guideStart = null;
+  function guideStarts() {
+    if (guideStart || !PG.data) return guideStart;
+    guideStart = new Map();
+    for (const [prof, g] of Object.entries(PG.data)) for (const st of g.steps || []) {
+      if (!st.n || st.learn === "Vendor") continue;
+      const k = prof + "|" + st.n.toLowerCase();
+      if (!guideStart.has(k) || st.from < guideStart.get(k)) guideStart.set(k, st.from);
+    }
+    return guideStart;
+  }
+  function learnInfo(e) {
+    const t = trainerPrice(e.n);
+    if (t && t.skr && (!t.sk || t.sk === e.p)) return { at: t.skr, from: "trainer" };
+    if (e.sk) return { at: e.sk, from: "item" };
+    const est = e.su ? Math.max(1, e.su[0] - 25) : 1, gs = guideStarts(), g = gs && gs.get(e.p + "|" + e.n.toLowerCase());
+    if (g != null && g < est) return { at: Math.max(1, g), from: "guide" };
+    return { at: est, from: "estimate" };
+  }
+  const learnAt = (e) => learnInfo(e).at;
   function upColor(e, skill, isKnown) {
     if (!e.su || skill == null) return null;
     if (!isKnown && skill < learnAt(e)) return "red";
@@ -3722,8 +3744,11 @@ details.ab-lv[open] .ab-strip { display: none; }
     const mine = known ? known.skill : null;
     if (mine != null) { const m = el("b", "su-me"); m.style.left = pct(mine) + "%"; m.title = `Your skill: ${mine}`; bar.append(m); }
     const lab = el("div", "su-lab");
-    const est = el("span", "su-t su-to", `Orange ${e.sk ? e.sk : "≈" + learnAt(e)}–${y - 1}`);
-    if (!e.sk) est.title = "Trainer recipe: the skill needed to learn it is estimated (about 25 below yellow).";
+    const li = learnInfo(e);
+    const est = el("span", "su-t su-to", `Orange ${li.from === "estimate" ? "≈" : ""}${li.at}–${y - 1}`);
+    est.title = { trainer: "The skill your trainer asks for, as the add-on saw it.", item: "The skill the recipe item asks for.",
+      guide: "Wowhead's leveling guide starts using it here, so it can be learned by then (visit a trainer and the add-on records the exact skill).",
+      estimate: "Trainer recipe: the skill needed to learn it is estimated (about 25 below yellow) until the add-on sees it at a trainer." }[li.from];
     lab.append(est, el("span", "su-t su-ty", `Yellow ${y}–${g - 1}`), el("span", "su-t su-tg", `Green ${g}–${x - 1}`), el("span", "su-t su-tx", `Grey ${x}`));
     if (e.sun) lab.append(el("span", "muted", `· ${e.sun} skill points per craft`));
     const isKnown = known && known.set.has(e.n.toLowerCase());

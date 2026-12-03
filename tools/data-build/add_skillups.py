@@ -1,4 +1,4 @@
-# Adds skill-up colors to leveling/recipebook-forever.json from Forever's SkillLineAbility table (wago.tools, build 1.60.1.70790).
+# Adds skill-up colors to leveling/recipebook-forever.json from Forever's SkillLineAbility table (wago.tools, build 1.60.1.71139).
 import csv, json, collections
 S = './work/'
 names = {}
@@ -24,7 +24,7 @@ for r in book['recipes']:
     if c['NumSkillUps'] > 1: r['sun'] = c['NumSkillUps']
     r['sp'] = c['Spell']
     n += 1
-book['skillups'] = 'Skill-up colors: SkillLineAbility from World of Warcraft: Forever build 1.60.1.70790 (wago.tools).'
+book['skillups'] = 'Skill-up colors: SkillLineAbility from World of Warcraft: Forever build 1.60.1.71139 (wago.tools).'
 json.dump(book, open(p, 'w'), separators=(',', ':'), ensure_ascii=False)
 print('recipes with skill-up colors:', n)
 for nm in ('Heavy Woolen Cloak', 'Moonsteel Broadsword', 'Elixir of Giant Growth', 'Copper Bar', 'Smelt Copper', 'Linen Bandage'):
