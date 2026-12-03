@@ -3550,5 +3550,281 @@
     }
    }
   ]
+ },
+ "First Aid": {
+  "source": "Wowhead",
+  "steps": [
+   {
+    "from": 1,
+    "to": 40,
+    "n": "Linen Bandage",
+    "spell": 3275,
+    "crafts": 45,
+    "mats": [
+     [
+      2589,
+      45,
+      "Linen Cloth"
+     ]
+    ],
+    "learn": "Trainer"
+   },
+   {
+    "from": 40,
+    "to": 80,
+    "n": "Heavy Linen Bandage",
+    "spell": 3276,
+    "crafts": 65,
+    "mats": [
+     [
+      2589,
+      130,
+      "Linen Cloth"
+     ]
+    ],
+    "learn": "Trainer"
+   },
+   {
+    "from": 80,
+    "to": 115,
+    "n": "Wool Bandage",
+    "spell": 3277,
+    "crafts": 50,
+    "mats": [
+     [
+      2592,
+      50,
+      "Wool Cloth"
+     ]
+    ],
+    "learn": "Trainer"
+   },
+   {
+    "from": 115,
+    "to": 150,
+    "n": "Heavy Wool Bandage",
+    "spell": 3278,
+    "crafts": 50,
+    "mats": [
+     [
+      2592,
+      100,
+      "Wool Cloth"
+     ]
+    ],
+    "learn": "Trainer"
+   },
+   {
+    "from": 150,
+    "to": 180,
+    "n": "Silk Bandage",
+    "spell": 7928,
+    "crafts": 45,
+    "mats": [
+     [
+      4306,
+      45,
+      "Silk Cloth"
+     ]
+    ],
+    "learn": "Trainer",
+    "unlock": {
+     "kind": "book",
+     "id": 16084,
+     "n": "Expert First Aid - Under Wraps",
+     "npcs": [
+      [
+       2805,
+       "Deneb Walker",
+       "Alliance"
+      ],
+      [
+       13476,
+       "Balai Lok'Wein",
+       "Horde"
+      ]
+     ]
+    }
+   },
+   {
+    "from": 180,
+    "to": 210,
+    "n": "Heavy Silk Bandage",
+    "spell": 7929,
+    "crafts": 45,
+    "mats": [
+     [
+      4306,
+      90,
+      "Silk Cloth"
+     ]
+    ],
+    "learn": "Vendor",
+    "recipe": [
+     16112,
+     "Manual: Heavy Silk Bandage"
+    ],
+    "npcs": [
+     [
+      2805,
+      "Deneb Walker",
+      "Alliance"
+     ],
+     [
+      13476,
+      "Balai Lok'Wein",
+      "Horde"
+     ]
+    ]
+   },
+   {
+    "from": 210,
+    "to": 225,
+    "n": "Mageweave Bandage",
+    "spell": 10840,
+    "crafts": 20,
+    "mats": [
+     [
+      4338,
+      20,
+      "Mageweave Cloth"
+     ]
+    ],
+    "learn": "Vendor",
+    "recipe": [
+     16113,
+     "Manual: Mageweave Bandage"
+    ],
+    "npcs": [
+     [
+      2805,
+      "Deneb Walker",
+      "Alliance"
+     ],
+     [
+      13476,
+      "Balai Lok'Wein",
+      "Horde"
+     ]
+    ]
+   },
+   {
+    "from": 225,
+    "to": 240,
+    "n": "Mageweave Bandage",
+    "spell": 10840,
+    "crafts": 30,
+    "mats": [
+     [
+      4338,
+      30,
+      "Mageweave Cloth"
+     ]
+    ],
+    "learn": "Known",
+    "unlock": {
+     "kind": "quest",
+     "id": 6624,
+     "n": "Triage",
+     "npcs": [
+      [
+       12939,
+       "Doctor Gustaf VanHowzen",
+       "Alliance"
+      ],
+      [
+       12920,
+       "Doctor Gregory Victor",
+       "Horde"
+      ]
+     ],
+     "byFaction": {
+      "Alliance": 6624,
+      "Horde": 6622
+     }
+    }
+   },
+   {
+    "from": 240,
+    "to": 260,
+    "n": "Heavy Mageweave Bandage",
+    "spell": 10841,
+    "crafts": 30,
+    "mats": [
+     [
+      4338,
+      60,
+      "Mageweave Cloth"
+     ]
+    ],
+    "learn": "NPC",
+    "npcs": [
+     [
+      12939,
+      "Doctor Gustaf VanHowzen",
+      "Alliance"
+     ],
+     [
+      12920,
+      "Doctor Gregory Victor",
+      "Horde"
+     ]
+    ]
+   },
+   {
+    "from": 260,
+    "to": 290,
+    "n": "Runecloth Bandage",
+    "spell": 18629,
+    "crafts": 50,
+    "mats": [
+     [
+      14047,
+      50,
+      "Runecloth"
+     ]
+    ],
+    "learn": "NPC",
+    "npcs": [
+     [
+      12939,
+      "Doctor Gustaf VanHowzen",
+      "Alliance"
+     ],
+     [
+      12920,
+      "Doctor Gregory Victor",
+      "Horde"
+     ]
+    ]
+   },
+   {
+    "from": 290,
+    "to": 300,
+    "n": "Heavy Runecloth Bandage",
+    "spell": 18630,
+    "crafts": 15,
+    "mats": [
+     [
+      14047,
+      30,
+      "Runecloth"
+     ]
+    ],
+    "learn": "NPC",
+    "npcs": [
+     [
+      12939,
+      "Doctor Gustaf VanHowzen",
+      "Alliance"
+     ],
+     [
+      12920,
+      "Doctor Gregory Victor",
+      "Horde"
+     ]
+    ]
+   }
+  ]
  }
 }

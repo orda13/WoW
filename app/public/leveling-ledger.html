@@ -5111,6 +5111,10 @@ details.ab-lv[open] .ab-strip { display: none; }
         const npcs = st.npcs || (st.npc ? [st.npc] : []), fac = myFaction();
         const mine = npcs.filter((x) => !x[2] || x[2] === fac), show = mine.length ? mine : npcs;
         show.forEach((x, i) => learn.append(document.createTextNode(i ? " or " : " from "), whA("npc", x[0], x[1], "who"), document.createTextNode(x[2] && x[2] !== fac ? ` (${x[2]})` : "")));
+      } else if (st.learn === "NPC" && (st.npcs || []).length) {
+        // taught by a particular NPC (First Aid's doctors after Triage)
+        const fac = myFaction(), mine = st.npcs.filter((x) => !x[2] || x[2] === fac), show = mine.length ? mine : st.npcs;
+        show.forEach((x, i) => learn.append(document.createTextNode(i ? " or " : " · learn from "), whA("npc", x[0], x[1], "who")));
       } else if (st.learn) learn.append(document.createTextNode(" · " + st.learn.toLowerCase()));
       li.append(learn);
       const rc = !known && st.learn !== "Known" ? guideRecipeCost(st, prof) : null;
@@ -5129,7 +5133,7 @@ details.ab-lv[open] .ab-strip { display: none; }
           if (a) { d.append(document.createTextNode(", or at the auction house for ")); d.append(moneyEl(a.p)); recipes += a.p; }
           d.append(document.createTextNode("."));
         } else if (u.kind === "quest") {
-          d.append(document.createTextNode(`🔒 Past ${st.from}, do `), whA("quest", u.id, u.n, "who"));
+          d.append(document.createTextNode(`🔒 Past ${st.from}, do `), whA("quest", (u.byFaction && u.byFaction[fac]) || u.id, u.n, "who"));
           if (npcs.length) { d.append(document.createTextNode(" for ")); who(npcs); }
           d.append(document.createTextNode(u.level ? ` (from level ${u.level})` : ""));
           if ((u.items || []).length) {

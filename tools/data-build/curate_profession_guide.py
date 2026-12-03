@@ -120,7 +120,7 @@ def parse_listed(text):
         rn = clean(m.group(1))
         vend.append({'item': int(m.group(3)), 'name': rn, 'dish': re.sub(r'^\w+: ', '', rn), 'skill': int(m.group(4)), 'npcs': npcs})
     # steps: "1 - 50 [Dish](spell=…)" then the crafts, then "52 Raw …"; prose between tables can open the next range
-    steps, unlock, last = [], None, None
+    steps, unlock, last, teachers = [], None, None, None
     i = 0
     while i < len(lines):
         line = lines[i]
@@ -132,6 +132,31 @@ def parse_listed(text):
                 if fm and fm.group(3) == 'npc': npcs.append([int(fm.group(4)), clean(fm.group(2)), fm.group(1)])
             unlock = {'kind': 'book', 'id': int(bm.group(5)), 'n': clean(bm.group(3)), 'at': int(bm.group(1))}
             if npcs: unlock['npcs'] = npcs
+        bm2 = re.search(r'beyond (\d+), you need to acquire and use ' + ANY, line)
+        if bm2 and bm2.group(3) == 'item':
+            npcs = []
+            for l2 in lines[i + 1:i + 8]:
+                fm = re.match(r'\s*(Alliance|Horde)\b.*?' + ANY, l2)
+                if fm and fm.group(3) == 'npc': npcs.append([int(fm.group(4)), clean(fm.group(2)), fm.group(1)])
+            unlock = {'kind': 'book', 'id': int(bm2.group(4)), 'n': clean(bm2.group(2)), 'at': int(bm2.group(1))}
+            if npcs: unlock['npcs'] = npcs
+            # the recipe books sold beside it ("sold, along with [Manual: …] and [Manual: …]")
+            for nm, kind, iid in re.findall(ANY, line[bm2.end():]):
+                nm = clean(nm)
+                if kind == 'item' and re.match(r'(Recipe|Pattern|Formula|Schematic|Plans|Manual): ', nm):
+                    vend.append({'item': int(iid), 'name': nm, 'dish': re.sub(r'^\w+: ', '', nm), 'skill': int(bm2.group(1)), 'npcs': npcs})
+        pm = re.search(r'(?:past|beyond) (\d+)\b.*\bquest\b', line)
+        if pm:
+            quests, npcs = [], []
+            for l2 in lines[i + 1:i + 8]:
+                fq = re.match(r'\s*(Alliance|Horde)\b.*?' + ANY + r'.*?' + ANY, l2)
+                if fq and fq.group(3) == 'quest' and fq.group(6) == 'npc':
+                    quests.append([int(fq.group(4)), fq.group(1), clean(fq.group(2))]); npcs.append([int(fq.group(7)), clean(fq.group(5)), fq.group(1)])
+            if quests:
+                unlock = {'kind': 'quest', 'id': quests[0][0], 'n': quests[0][2],
+                          'at': int(pm.group(1)), 'npcs': npcs, 'byFaction': {f: q for q, f, _ in quests}}
+                # questgivers who also teach the later recipes
+                if any(re.search(r'teach you the next', l2) for l2 in lines[i + 1:i + 12]): teachers = npcs
         qm = re.search(r'(?:character )?level (\d+) and \w+ level (\d+), ' + ANY + r'.*?' + ANY, line)
         if qm and qm.group(4) == 'npc' and qm.group(7) == 'quest':
             items = []
@@ -144,9 +169,9 @@ def parse_listed(text):
         if rm and rm.group(4) == 'spell':
             lo, hi, dish, spell = int(rm.group(1)), int(rm.group(2)), clean(rm.group(3)), int(rm.group(5))
             j, crafts, mlist = i + 1, None, []
-            while j < len(lines) and not re.match(r'^\s*\d+\s*[–-]\s*\d+\s', lines[j]) and not re.search(r'\[', lines[j]):
+            while j < len(lines) and not re.match(r'^\s*\d+\s*[–-]\s*\d+\s', lines[j]) and not re.search(r'\[|[.,:]\s|\.$', lines[j]):
                 t = lines[j].strip()
-                if re.fullmatch(r'\d+', t) and crafts is None: crafts = int(t)
+                if re.fullmatch(r'x?\d+', t) and crafts is None: crafts = int(t.lstrip('x'))
                 else:
                     for q, nm in re.findall(r'(\d+)\s+([A-Z][^\t\d]*?)(?=\s+\d+\s|\t|$)', t):
                         nm = nm.strip()
@@ -154,11 +179,14 @@ def parse_listed(text):
                 j += 1
             st = {'from': lo, 'to': hi, 'n': dish, 'spell': spell, 'crafts': crafts or hi - lo, 'mats': mlist}
             v = max(vend, key=lambda x: difflib.SequenceMatcher(None, x['dish'].lower(), dish.lower()).ratio(), default=None)
-            if v and difflib.SequenceMatcher(None, v['dish'].lower(), dish.lower()).ratio() >= 0.85 and v['skill'] <= lo:
+            if v and difflib.SequenceMatcher(None, v['dish'].lower(), dish.lower()).ratio() >= 0.9 and v['skill'] <= lo:
                 st['learn'] = 'Known' if last == dish else 'Vendor'
                 if last != dish: st['recipe'], st['npcs'] = [v['item'], v['name']], v['npcs']
+            elif last == dish: st['learn'] = 'Known'
+            elif teachers and any(s0.get('unlock', {}).get('kind') == 'quest' for s0 in steps):
+                st['learn'], st['npcs'] = 'NPC', teachers
             else:
-                st['learn'] = 'Known' if last == dish else 'Trainer'
+                st['learn'] = 'Trainer'
             if unlock and unlock['at'] == lo:
                 st['unlock'] = {k: x for k, x in unlock.items() if k != 'at'}; unlock = None
             steps.append(st); last = dish
