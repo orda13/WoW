@@ -430,9 +430,11 @@
      14472,
      "Pattern: Runecloth Cloak"
     ],
-    "npc": [
-     7940,
-     "Darnall"
+    "npcs": [
+     [
+      7940,
+      "Darnall"
+     ]
     ]
    },
    {
@@ -468,9 +470,11 @@
      14488,
      "Pattern: Runecloth Boots"
     ],
-    "npc": [
-     7940,
-     "Darnall"
+    "npcs": [
+     [
+      7940,
+      "Darnall"
+     ]
     ]
    },
    {
@@ -501,9 +505,11 @@
      254124,
      "Pattern: Runecloth Cuffs"
     ],
-    "npc": [
-     266901,
-     "Pexmit"
+    "npcs": [
+     [
+      266901,
+      "Pexmit"
+     ]
     ]
    },
    {
@@ -539,10 +545,12 @@
      19215,
      "Pattern: Wisdom of the Timbermaw"
     ],
-    "npc": [
-     11557,
-     "Meilosh",
-     "Horde"
+    "npcs": [
+     [
+      11557,
+      "Meilosh",
+      "Horde"
+     ]
     ]
    },
    {
@@ -578,9 +586,11 @@
      275580,
      "Pattern: Venomspew Gloves"
     ],
-    "npc": [
-     15179,
-     "Mishta"
+    "npcs": [
+     [
+      15179,
+      "Mishta"
+     ]
     ]
    },
    {
@@ -616,9 +626,11 @@
      275581,
      "Pattern: Venomspew Cord"
     ],
-    "npc": [
-     15179,
-     "Mishta"
+    "npcs": [
+     [
+      15179,
+      "Mishta"
+     ]
     ]
    },
    {
@@ -654,9 +666,2672 @@
      275582,
      "Pattern: Venomspew Footpads"
     ],
-    "npc": [
-     15179,
-     "Mishta"
+    "npcs": [
+     [
+      15179,
+      "Mishta"
+     ]
+    ]
+   }
+  ]
+ },
+ "Alchemy": {
+  "source": "Wowhead",
+  "steps": [
+   {
+    "from": 1,
+    "to": 12,
+    "mats": [
+     [
+      765,
+      11,
+      "Silverleaf"
+     ],
+     [
+      3371,
+      11,
+      "Empty Vial"
+     ]
+    ],
+    "n": "Elixir of Minor Force",
+    "spell": 1245250,
+    "crafts": 11,
+    "learn": "Known"
+   },
+   {
+    "from": 12,
+    "to": 55,
+    "mats": [
+     [
+      765,
+      43,
+      "Silverleaf"
+     ],
+     [
+      2447,
+      43,
+      "Peacebloom"
+     ],
+     [
+      3371,
+      43,
+      "Empty Vial"
+     ]
+    ],
+    "n": "Elixir of Minor Defense",
+    "spell": 7183,
+    "crafts": 43,
+    "learn": "Known"
+   },
+   {
+    "from": 55,
+    "to": 65,
+    "mats": [
+     [
+      785,
+      10,
+      "Mageroyal"
+     ],
+     [
+      2447,
+      10,
+      "Peacebloom"
+     ],
+     [
+      3371,
+      10,
+      "Empty Vial"
+     ]
+    ],
+    "n": "Minor Mana Potion",
+    "spell": 2331,
+    "crafts": 10,
+    "learn": "Trainer"
+   },
+   {
+    "from": 65,
+    "to": 90,
+    "mats": [
+     [
+      2449,
+      52,
+      "Earthroot"
+     ],
+     [
+      2447,
+      26,
+      "Peacebloom"
+     ],
+     [
+      3371,
+      26,
+      "Empty Vial"
+     ]
+    ],
+    "n": "Elixir of Minor Fortitude",
+    "spell": 2334,
+    "crafts": 26,
+    "learn": "Trainer"
+   },
+   {
+    "from": 90,
+    "to": 120,
+    "mats": [
+     [
+      785,
+      30,
+      "Mageroyal"
+     ],
+     [
+      2450,
+      60,
+      "Briarthorn"
+     ],
+     [
+      3371,
+      30,
+      "Empty Vial"
+     ]
+    ],
+    "n": "Elixir of Wisdom",
+    "spell": 3171,
+    "crafts": 30,
+    "learn": "Trainer"
+   },
+   {
+    "from": 120,
+    "to": 160,
+    "mats": [
+     [
+      785,
+      43,
+      "Mageroyal"
+     ],
+     [
+      3820,
+      43,
+      "Stranglekelp"
+     ],
+     [
+      3371,
+      43,
+      "Empty Vial"
+     ]
+    ],
+    "n": "Lesser Mana Potion",
+    "spell": 3173,
+    "crafts": 43,
+    "learn": "Trainer"
+   },
+   {
+    "from": 160,
+    "to": 195,
+    "mats": [
+     [
+      3820,
+      38,
+      "Stranglekelp"
+     ],
+     [
+      3356,
+      38,
+      "Kingsblood"
+     ],
+     [
+      3372,
+      38,
+      "Leaded Vial"
+     ]
+    ],
+    "n": "Mana Potion",
+    "spell": 3452,
+    "crafts": 38,
+    "learn": "Trainer"
+   },
+   {
+    "from": 195,
+    "to": 205,
+    "mats": [
+     [
+      3820,
+      10,
+      "Stranglekelp"
+     ],
+     [
+      3821,
+      10,
+      "Goldthorn"
+     ],
+     [
+      3372,
+      10,
+      "Leaded Vial"
+     ]
+    ],
+    "n": "Elixir of Agility",
+    "spell": 11449,
+    "crafts": 10,
+    "learn": "Trainer"
+   },
+   {
+    "from": 205,
+    "to": 225,
+    "mats": [
+     [
+      3358,
+      20,
+      "Khadgar's Whisker"
+     ],
+     [
+      3821,
+      20,
+      "Goldthorn"
+     ],
+     [
+      3372,
+      20,
+      "Leaded Vial"
+     ]
+    ],
+    "n": "Greater Mana Potion",
+    "spell": 11448,
+    "crafts": 20,
+    "learn": "Trainer"
+   },
+   {
+    "from": 225,
+    "to": 226,
+    "mats": [
+     [
+      3575,
+      4,
+      "Iron Bar"
+     ],
+     [
+      9262,
+      1,
+      "Black Vitriol"
+     ],
+     [
+      8831,
+      4,
+      "Purple Lotus"
+     ],
+     [
+      4625,
+      4,
+      "Firebloom"
+     ]
+    ],
+    "n": "Philosopher's Stone",
+    "spell": 11459,
+    "crafts": 1,
+    "learn": "Vendor",
+    "recipe": [
+     9303,
+     "Recipe: Philosopher's Stone"
+    ],
+    "npcs": [
+     [
+      5594,
+      "Alchemist Pestlezugg"
+     ]
+    ],
+    "note": "a tool for transmutes: keep it",
+    "tool": true
+   },
+   {
+    "from": 226,
+    "to": 240,
+    "mats": [
+     [
+      3358,
+      20,
+      "Khadgar's Whisker"
+     ],
+     [
+      3821,
+      20,
+      "Goldthorn"
+     ],
+     [
+      3372,
+      20,
+      "Leaded Vial"
+     ]
+    ],
+    "n": "Greater Mana Potion",
+    "spell": 11448,
+    "crafts": 20,
+    "learn": "Trainer"
+   },
+   {
+    "from": 240,
+    "to": 260,
+    "mats": [
+     [
+      8836,
+      23,
+      "Arthas' Tears"
+     ],
+     [
+      8925,
+      23,
+      "Crystal Vial"
+     ]
+    ],
+    "n": "Draught of Detect Undead",
+    "spell": 11460,
+    "crafts": 23,
+    "learn": "Trainer"
+   },
+   {
+    "from": 260,
+    "to": 270,
+    "mats": [
+     [
+      8838,
+      20,
+      "Sungrass"
+     ],
+     [
+      8839,
+      20,
+      "Blindweed"
+     ],
+     [
+      8925,
+      10,
+      "Crystal Vial"
+     ]
+    ],
+    "n": "Superior Mana Potion",
+    "spell": 17553,
+    "crafts": 10,
+    "learn": "Vendor",
+    "recipe": [
+     13477,
+     "Recipe: Superior Mana Potion"
+    ],
+    "npcs": [
+     [
+      4226,
+      "Ulthir",
+      "Alliance"
+     ],
+     [
+      4610,
+      "Algernon",
+      "Horde"
+     ]
+    ]
+   },
+   {
+    "from": 270,
+    "to": 300,
+    "mats": [
+     [
+      8925,
+      31,
+      "Crystal Vial"
+     ],
+     [
+      13466,
+      31,
+      "Plaguebloom"
+     ],
+     [
+      730,
+      31,
+      "Murloc Eye"
+     ]
+    ],
+    "n": "Major Discolored Healing Potion",
+    "spell": 1231583,
+    "crafts": 31,
+    "learn": "Trainer",
+    "note": "taught by a special trainer after a short questline: Westfall (Alliance), the Sepulcher in Silverpine Forest (Horde)"
+   }
+  ]
+ },
+ "Blacksmithing": {
+  "source": "Wowhead",
+  "steps": [
+   {
+    "from": 1,
+    "to": 30,
+    "mats": [
+     [
+      2835,
+      32,
+      "Rough Stone"
+     ]
+    ],
+    "n": "Rough Sharpening Stone",
+    "spell": 2660,
+    "crafts": 32,
+    "learn": "Known"
+   },
+   {
+    "from": 30,
+    "to": 65,
+    "mats": [
+     [
+      2835,
+      84,
+      "Rough Stone"
+     ]
+    ],
+    "n": "Rough Grinding Stone",
+    "spell": 3320,
+    "crafts": 42,
+    "learn": "Trainer"
+   },
+   {
+    "from": 65,
+    "to": 75,
+    "mats": [
+     [
+      2840,
+      60,
+      "Copper Bar"
+     ]
+    ],
+    "n": "Copper Chain Belt",
+    "spell": 2661,
+    "crafts": 10,
+    "learn": "Trainer"
+   },
+   {
+    "from": 75,
+    "to": 80,
+    "mats": [
+     [
+      2842,
+      5,
+      "Silver Bar"
+     ],
+     [
+      3470,
+      5,
+      "Rough Grinding Stone"
+     ]
+    ],
+    "n": "Silver Skeleton Key",
+    "spell": 19666,
+    "crafts": 5,
+    "learn": "Trainer"
+   },
+   {
+    "from": 80,
+    "to": 90,
+    "mats": [
+     [
+      2841,
+      60,
+      "Bronze Bar"
+     ]
+    ],
+    "n": "Rough Bronze Leggings",
+    "spell": 2668,
+    "crafts": 10,
+    "learn": "Trainer"
+   },
+   {
+    "from": 90,
+    "to": 100,
+    "mats": [
+     [
+      2840,
+      130,
+      "Copper Bar"
+     ]
+    ],
+    "n": "Runed Copper Belt",
+    "spell": 2666,
+    "crafts": 13,
+    "learn": "Trainer"
+   },
+   {
+    "from": 100,
+    "to": 105,
+    "mats": [
+     [
+      2838,
+      5,
+      "Heavy Stone"
+     ]
+    ],
+    "n": "Heavy Sharpening Stone",
+    "spell": 2674,
+    "crafts": 5,
+    "learn": "Trainer"
+   },
+   {
+    "from": 105,
+    "to": 110,
+    "mats": [
+     [
+      2840,
+      100,
+      "Copper Bar"
+     ]
+    ],
+    "n": "Runed Copper Belt",
+    "spell": 2666,
+    "crafts": 10,
+    "learn": "Trainer"
+   },
+   {
+    "from": 110,
+    "to": 125,
+    "mats": [
+     [
+      2841,
+      90,
+      "Bronze Bar"
+     ]
+    ],
+    "n": "Rough Bronze Leggings",
+    "spell": 2668,
+    "crafts": 15,
+    "learn": "Trainer"
+   },
+   {
+    "from": 125,
+    "to": 129,
+    "mats": [
+     [
+      3575,
+      6,
+      "Iron Bar"
+     ]
+    ],
+    "n": "Iron Buckle",
+    "spell": 8768,
+    "crafts": 6,
+    "learn": "Trainer"
+   },
+   {
+    "from": 129,
+    "to": 140,
+    "mats": [
+     [
+      2841,
+      88,
+      "Bronze Bar"
+     ],
+     [
+      3466,
+      11,
+      "Strong Flux"
+     ],
+     [
+      2319,
+      11,
+      "Medium Leather"
+     ]
+    ],
+    "n": "Bronze Warhammer",
+    "spell": 9985,
+    "crafts": 11,
+    "learn": "Trainer"
+   },
+   {
+    "from": 140,
+    "to": 147,
+    "mats": [
+     [
+      2841,
+      85,
+      "Bronze Bar"
+     ],
+     [
+      3478,
+      34,
+      "Coarse Grinding Stone"
+     ]
+    ],
+    "n": "Patterned Bronze Bracers",
+    "spell": 2672,
+    "crafts": 17,
+    "learn": "Trainer"
+   },
+   {
+    "from": 147,
+    "to": 155,
+    "mats": [
+     [
+      3575,
+      48,
+      "Iron Bar"
+     ],
+     [
+      2605,
+      8,
+      "Green Dye"
+     ]
+    ],
+    "n": "Green Iron Bracers",
+    "spell": 3501,
+    "crafts": 8,
+    "learn": "Trainer"
+   },
+   {
+    "from": 155,
+    "to": 165,
+    "mats": [
+     [
+      3575,
+      96,
+      "Iron Bar"
+     ],
+     [
+      3486,
+      12,
+      "Heavy Grinding Stone"
+     ],
+     [
+      2605,
+      12,
+      "Green Dye"
+     ]
+    ],
+    "n": "Green Iron Leggings",
+    "spell": 3506,
+    "crafts": 12,
+    "learn": "Trainer"
+   },
+   {
+    "from": 165,
+    "to": 183,
+    "mats": [
+     [
+      3575,
+      186,
+      "Iron Bar"
+     ],
+     [
+      2605,
+      31,
+      "Green Dye"
+     ]
+    ],
+    "n": "Green Iron Bracers",
+    "spell": 3501,
+    "crafts": 31,
+    "learn": "Trainer"
+   },
+   {
+    "from": 183,
+    "to": 190,
+    "mats": [
+     [
+      3860,
+      42,
+      "Mithril Bar"
+     ],
+     [
+      4338,
+      28,
+      "Mageweave Cloth"
+     ]
+    ],
+    "n": "Heavy Mithril Gauntlet",
+    "spell": 9928,
+    "crafts": 7,
+    "learn": "Trainer"
+   },
+   {
+    "from": 190,
+    "to": 200,
+    "mats": [
+     [
+      3859,
+      80,
+      "Steel Bar"
+     ],
+     [
+      3486,
+      32,
+      "Heavy Grinding Stone"
+     ]
+    ],
+    "n": "Golden Scale Bracers",
+    "spell": 7223,
+    "crafts": 16,
+    "learn": "Trainer"
+   },
+   {
+    "from": 200,
+    "to": 205,
+    "mats": [
+     [
+      3860,
+      30,
+      "Mithril Bar"
+     ],
+     [
+      4338,
+      20,
+      "Mageweave Cloth"
+     ]
+    ],
+    "n": "Heavy Mithril Gauntlet",
+    "spell": 9928,
+    "crafts": 5,
+    "learn": "Trainer"
+   },
+   {
+    "from": 205,
+    "to": 210,
+    "mats": [
+     [
+      3860,
+      60,
+      "Mithril Bar"
+     ]
+    ],
+    "n": "Mithril Plate Pants",
+    "spell": 9931,
+    "crafts": 5,
+    "learn": "Trainer"
+   },
+   {
+    "from": 210,
+    "to": 215,
+    "mats": [
+     [
+      3860,
+      72,
+      "Mithril Bar"
+     ],
+     [
+      4338,
+      48,
+      "Mageweave Cloth"
+     ]
+    ],
+    "n": "Heavy Mithril Gauntlet",
+    "spell": 9928,
+    "crafts": 12,
+    "learn": "Trainer"
+   },
+   {
+    "from": 215,
+    "to": 225,
+    "mats": [
+     [
+      3860,
+      160,
+      "Mithril Bar"
+     ]
+    ],
+    "n": "Heavy Mithril Breastplate",
+    "spell": 9959,
+    "crafts": 10,
+    "learn": "Trainer"
+   },
+   {
+    "from": 225,
+    "to": 235,
+    "mats": [
+     [
+      12365,
+      15,
+      "Dense Stone"
+     ]
+    ],
+    "n": "Dense Weightstone",
+    "spell": 16640,
+    "crafts": 15,
+    "learn": "Trainer"
+   },
+   {
+    "from": 235,
+    "to": 240,
+    "mats": [
+     [
+      3860,
+      120,
+      "Mithril Bar"
+     ],
+     [
+      4338,
+      72,
+      "Mageweave Cloth"
+     ]
+    ],
+    "n": "Mithril Coif",
+    "spell": 9961,
+    "crafts": 12,
+    "learn": "Trainer"
+   },
+   {
+    "from": 240,
+    "to": 246,
+    "mats": [
+     [
+      3860,
+      238,
+      "Mithril Bar"
+     ],
+     [
+      4304,
+      68,
+      "Thick Leather"
+     ]
+    ],
+    "n": "Heavy Mithril Boots",
+    "spell": 9968,
+    "crafts": 17,
+    "learn": "Trainer"
+   },
+   {
+    "from": 246,
+    "to": 250,
+    "mats": [
+     [
+      3860,
+      192,
+      "Mithril Bar"
+     ],
+     [
+      7971,
+      12,
+      "Black Pearl"
+     ],
+     [
+      1210,
+      48,
+      "Shadowgem"
+     ],
+     [
+      7966,
+      12,
+      "Solid Grinding Stone"
+     ],
+     [
+      4304,
+      24,
+      "Thick Leather"
+     ]
+    ],
+    "n": "Big Black Mace",
+    "spell": 10001,
+    "crafts": 12,
+    "learn": "Trainer"
+   },
+   {
+    "from": 250,
+    "to": 257,
+    "mats": [
+     [
+      12360,
+      10,
+      "Arcanite Bar"
+     ],
+     [
+      12644,
+      10,
+      "Dense Grinding Stone"
+     ]
+    ],
+    "n": "Arcanite Skeleton Key",
+    "spell": 19669,
+    "crafts": 10,
+    "learn": "Trainer"
+   },
+   {
+    "from": 257,
+    "to": 270,
+    "mats": [
+     [
+      3860,
+      240,
+      "Mithril Bar"
+     ],
+     [
+      6037,
+      120,
+      "Truesilver Bar"
+     ],
+     [
+      7910,
+      40,
+      "Star Ruby"
+     ],
+     [
+      7966,
+      20,
+      "Solid Grinding Stone"
+     ],
+     [
+      4304,
+      40,
+      "Thick Leather"
+     ]
+    ],
+    "n": "Ebon Shiv",
+    "spell": 10013,
+    "crafts": 20,
+    "learn": "Vendor",
+    "recipe": [
+     8030,
+     "Plans: Ebon Shiv"
+    ],
+    "npcs": [
+     [
+      11278,
+      "Magnus Frostwake"
+     ]
+    ]
+   },
+   {
+    "from": 270,
+    "to": 275,
+    "mats": [
+     [
+      12359,
+      150,
+      "Thorium Bar"
+     ],
+     [
+      7082,
+      20,
+      "Essence of Air"
+     ],
+     [
+      249726,
+      50,
+      "Azerothium Bar"
+     ],
+     [
+      8170,
+      20,
+      "Rugged Leather"
+     ]
+    ],
+    "n": "Bold Dirk",
+    "spell": 1252365,
+    "crafts": 5,
+    "learn": "Vendor",
+    "recipe": [
+     251468,
+     "Plans: Bold Dirk"
+    ],
+    "npcs": [
+     [
+      266901,
+      "Pexmit"
+     ]
+    ]
+   },
+   {
+    "from": 275,
+    "to": 279,
+    "mats": [
+     [
+      12359,
+      80,
+      "Thorium Bar"
+     ],
+     [
+      12799,
+      8,
+      "Large Opal"
+     ],
+     [
+      12644,
+      8,
+      "Dense Grinding Stone"
+     ],
+     [
+      8170,
+      16,
+      "Rugged Leather"
+     ]
+    ],
+    "n": "Ornate Thorium Handaxe",
+    "spell": 16969,
+    "crafts": 4,
+    "learn": "Vendor",
+    "recipe": [
+     12819,
+     "Plans: Ornate Thorium Handaxe"
+    ],
+    "npcs": [
+     [
+      11278,
+      "Magnus Frostwake"
+     ]
+    ]
+   },
+   {
+    "from": 279,
+    "to": 300,
+    "mats": [
+     [
+      12359,
+      720,
+      "Thorium Bar"
+     ],
+     [
+      7082,
+      96,
+      "Essence of Air"
+     ],
+     [
+      249726,
+      240,
+      "Azerothium Bar"
+     ],
+     [
+      8170,
+      96,
+      "Rugged Leather"
+     ]
+    ],
+    "n": "Bold Dirk",
+    "spell": 1252365,
+    "crafts": 24,
+    "learn": "Vendor",
+    "recipe": [
+     251468,
+     "Plans: Bold Dirk"
+    ],
+    "npcs": [
+     [
+      266901,
+      "Pexmit"
+     ]
+    ]
+   }
+  ]
+ },
+ "Enchanting": {
+  "source": "Wowhead",
+  "steps": [
+   {
+    "from": 1,
+    "to": 2,
+    "mats": [
+     [
+      6217,
+      1,
+      "Copper Rod"
+     ],
+     [
+      247786,
+      1,
+      "Mote of Magic"
+     ]
+    ],
+    "n": "Runed Copper Rod",
+    "spell": 7421,
+    "crafts": 1,
+    "learn": "Known",
+    "note": "a tool: keep it (enchants up to 155 need it)",
+    "tool": true
+   },
+   {
+    "from": 2,
+    "to": 20,
+    "n": "Disenchant green (or better) items",
+    "spell": 13262,
+    "crafts": 18,
+    "mats": [],
+    "learn": "Known",
+    "note": "each green you disenchant is a point here; keep the dust and essences for the next steps"
+   },
+   {
+    "from": 20,
+    "to": 79,
+    "mats": [
+     [
+      4470,
+      59,
+      "Simple Wood"
+     ],
+     [
+      10938,
+      59,
+      "Lesser Magic Essence"
+     ]
+    ],
+    "n": "Lesser Magic Wand",
+    "spell": 14293,
+    "crafts": 59,
+    "learn": "Trainer"
+   },
+   {
+    "from": 79,
+    "to": 90,
+    "mats": [
+     [
+      10938,
+      11,
+      "Lesser Magic Essence"
+     ]
+    ],
+    "n": "Enchant Chest - Minor Absorption",
+    "spell": 7426,
+    "crafts": 11,
+    "learn": "Trainer"
+   },
+   {
+    "from": 90,
+    "to": 100,
+    "mats": [
+     [
+      10940,
+      20,
+      "Strange Dust"
+     ]
+    ],
+    "n": "Enchant Bracer - Minor Stamina",
+    "spell": 7457,
+    "crafts": 10,
+    "learn": "Trainer"
+   },
+   {
+    "from": 100,
+    "to": 101,
+    "mats": [
+     [
+      6338,
+      1,
+      "Silver Rod"
+     ],
+     [
+      10940,
+      3,
+      "Strange Dust"
+     ],
+     [
+      10938,
+      4,
+      "Lesser Magic Essence"
+     ],
+     [
+      1210,
+      1,
+      "Shadowgem"
+     ]
+    ],
+    "n": "Runed Silver Rod",
+    "spell": 7795,
+    "crafts": 1,
+    "learn": "Trainer",
+    "note": "a tool: keep it (enchants up to 155 need it)",
+    "tool": true
+   },
+   {
+    "from": 101,
+    "to": 110,
+    "mats": [
+     [
+      4470,
+      9,
+      "Simple Wood"
+     ],
+     [
+      10938,
+      18,
+      "Lesser Magic Essence"
+     ]
+    ],
+    "n": "Greater Magic Wand",
+    "spell": 14807,
+    "crafts": 9,
+    "learn": "Trainer"
+   },
+   {
+    "from": 110,
+    "to": 135,
+    "mats": [
+     [
+      10998,
+      25,
+      "Lesser Astral Essence"
+     ]
+    ],
+    "n": "Enchant Cloak - Minor Agility",
+    "spell": 13419,
+    "crafts": 25,
+    "learn": "Vendor",
+    "recipe": [
+     11039,
+     "Formula: Enchant Cloak - Minor Agility"
+    ],
+    "npcs": [
+     [
+      3954,
+      "Dalria",
+      "Alliance"
+     ],
+     [
+      12043,
+      "Kulwia",
+      "Horde"
+     ]
+    ]
+   },
+   {
+    "from": 135,
+    "to": 155,
+    "mats": [
+     [
+      11083,
+      20,
+      "Soul Dust"
+     ]
+    ],
+    "n": "Enchant Bracer - Lesser Stamina",
+    "spell": 13501,
+    "crafts": 20,
+    "learn": "Trainer"
+   },
+   {
+    "from": 155,
+    "to": 156,
+    "mats": [
+     [
+      11128,
+      1,
+      "Golden Rod"
+     ],
+     [
+      5500,
+      1,
+      "Iridescent Pearl"
+     ],
+     [
+      11082,
+      1,
+      "Greater Astral Essence"
+     ],
+     [
+      11083,
+      1,
+      "Soul Dust"
+     ]
+    ],
+    "n": "Runed Golden Rod",
+    "spell": 13628,
+    "crafts": 1,
+    "learn": "Trainer",
+    "note": "a tool: keep it (enchants up to 200 need it)",
+    "tool": true
+   },
+   {
+    "from": 156,
+    "to": 185,
+    "mats": [
+     [
+      11083,
+      36,
+      "Soul Dust"
+     ]
+    ],
+    "n": "Enchant Bracer - Lesser Strength",
+    "spell": 13536,
+    "crafts": 36,
+    "learn": "Vendor",
+    "recipe": [
+     11101,
+     "Formula: Enchant Bracer - Lesser Strength"
+    ],
+    "npcs": [
+     [
+      3954,
+      "Dalria",
+      "Alliance"
+     ],
+     [
+      12043,
+      "Kulwia",
+      "Horde"
+     ]
+    ]
+   },
+   {
+    "from": 185,
+    "to": 200,
+    "mats": [
+     [
+      11137,
+      15,
+      "Vision Dust"
+     ]
+    ],
+    "n": "Enchant Bracer - Strength",
+    "spell": 13661,
+    "crafts": 15,
+    "learn": "Trainer"
+   },
+   {
+    "from": 200,
+    "to": 201,
+    "mats": [
+     [
+      11144,
+      1,
+      "Truesilver Rod"
+     ],
+     [
+      7971,
+      1,
+      "Black Pearl"
+     ],
+     [
+      11135,
+      1,
+      "Greater Mystic Essence"
+     ],
+     [
+      11137,
+      1,
+      "Vision Dust"
+     ]
+    ],
+    "n": "Runed Truesilver Rod",
+    "spell": 13702,
+    "crafts": 1,
+    "learn": "Trainer",
+    "note": "a tool: keep it (enchants up to 290 need it)",
+    "tool": true
+   },
+   {
+    "from": 201,
+    "to": 220,
+    "mats": [
+     [
+      11137,
+      26,
+      "Vision Dust"
+     ]
+    ],
+    "n": "Enchant Bracer - Strength",
+    "spell": 13661,
+    "crafts": 26,
+    "learn": "Trainer"
+   },
+   {
+    "from": 220,
+    "to": 225,
+    "mats": [
+     [
+      11137,
+      5,
+      "Vision Dust"
+     ]
+    ],
+    "n": "Enchant Cloak - Greater Defense",
+    "spell": 13746,
+    "crafts": 5,
+    "learn": "Trainer"
+   },
+   {
+    "from": 225,
+    "to": 230,
+    "mats": [
+     [
+      11137,
+      5,
+      "Vision Dust"
+     ]
+    ],
+    "n": "Enchant Gloves - Agility",
+    "spell": 13815,
+    "crafts": 5,
+    "learn": "Trainer"
+   },
+   {
+    "from": 230,
+    "to": 235,
+    "mats": [
+     [
+      11137,
+      10,
+      "Vision Dust"
+     ]
+    ],
+    "n": "Enchant Boots - Stamina",
+    "spell": 13836,
+    "crafts": 5,
+    "learn": "Trainer"
+   },
+   {
+    "from": 235,
+    "to": 250,
+    "mats": [
+     [
+      11137,
+      48,
+      "Vision Dust"
+     ]
+    ],
+    "n": "Enchant Chest - Superior Stamina",
+    "spell": 13858,
+    "crafts": 16,
+    "learn": "Trainer"
+   },
+   {
+    "from": 250,
+    "to": 265,
+    "mats": [
+     [
+      11176,
+      15,
+      "Dream Dust"
+     ],
+     [
+      8831,
+      15,
+      "Purple Lotus"
+     ],
+     [
+      8925,
+      15,
+      "Crystal Vial"
+     ]
+    ],
+    "n": "Lesser Mana Oil",
+    "spell": 25127,
+    "crafts": 15,
+    "learn": "Vendor",
+    "recipe": [
+     20754,
+     "Formula: Lesser Mana Oil"
+    ],
+    "npcs": [
+     [
+      12944,
+      "Lokhtos Darkbargainer"
+     ]
+    ]
+   },
+   {
+    "from": 265,
+    "to": 294,
+    "mats": [
+     [
+      11176,
+      180,
+      "Dream Dust"
+     ]
+    ],
+    "n": "Enchant Shield - Greater Stamina",
+    "spell": 20017,
+    "crafts": 30,
+    "learn": "Vendor",
+    "recipe": [
+     16217,
+     "Formula: Enchant Shield - Greater Stamina"
+    ],
+    "npcs": [
+     [
+      4229,
+      "Mythrin'dir",
+      "Alliance"
+     ],
+     [
+      4561,
+      "Daniel Bartlett",
+      "Horde"
+     ]
+    ]
+   },
+   {
+    "from": 294,
+    "to": 295,
+    "mats": [
+     [
+      16206,
+      1,
+      "Arcanite Rod"
+     ],
+     [
+      13926,
+      1,
+      "Golden Pearl"
+     ],
+     [
+      16204,
+      10,
+      "Illusion Dust"
+     ],
+     [
+      16203,
+      4,
+      "Greater Eternal Essence"
+     ],
+     [
+      14343,
+      4,
+      "Small Brilliant Shard"
+     ],
+     [
+      14344,
+      2,
+      "Large Brilliant Shard"
+     ]
+    ],
+    "n": "Runed Arcanite Rod",
+    "spell": 20051,
+    "crafts": 1,
+    "learn": "Vendor",
+    "recipe": [
+     16243,
+     "Formula: Runed Arcanite Rod"
+    ],
+    "npcs": [
+     [
+      12022,
+      "Lorelae Wintersong"
+     ]
+    ],
+    "note": "a tool: keep it (the last enchants need it)",
+    "tool": true
+   },
+   {
+    "from": 295,
+    "to": 300,
+    "mats": [
+     [
+      16204,
+      40,
+      "Illusion Dust"
+     ]
+    ],
+    "n": "Enchant Cloak - Superior Defense",
+    "spell": 20015,
+    "crafts": 5,
+    "learn": "Vendor",
+    "recipe": [
+     16224,
+     "Formula: Enchant Cloak - Superior Defense"
+    ],
+    "npcs": [
+     [
+      12022,
+      "Lorelae Wintersong"
+     ]
+    ]
+   }
+  ]
+ },
+ "Engineering": {
+  "source": "Wowhead",
+  "steps": [
+   {
+    "from": 1,
+    "to": 30,
+    "mats": [
+     [
+      2835,
+      32,
+      "Rough Stone"
+     ]
+    ],
+    "n": "Rough Blasting Powder",
+    "spell": 3918,
+    "crafts": 32,
+    "learn": "Known",
+    "note": "make extra: later recipes use it"
+   },
+   {
+    "from": 30,
+    "to": 50,
+    "mats": [
+     [
+      2840,
+      20,
+      "Copper Bar"
+     ]
+    ],
+    "n": "Handful of Copper Bolts",
+    "spell": 3922,
+    "crafts": 20,
+    "learn": "Trainer",
+    "note": "make extra: later recipes use them"
+   },
+   {
+    "from": 50,
+    "to": 51,
+    "mats": [
+     [
+      2840,
+      6,
+      "Copper Bar"
+     ]
+    ],
+    "n": "Arclight Spanner",
+    "spell": 7430,
+    "crafts": 1,
+    "learn": "Trainer",
+    "note": "a tool: keep it (most later recipes need it)",
+    "tool": true
+   },
+   {
+    "from": 51,
+    "to": 75,
+    "mats": [
+     [
+      2840,
+      29,
+      "Copper Bar"
+     ],
+     [
+      4359,
+      29,
+      "Handful of Copper Bolts"
+     ],
+     [
+      4357,
+      58,
+      "Rough Blasting Powder"
+     ],
+     [
+      2589,
+      29,
+      "Linen Cloth"
+     ]
+    ],
+    "n": "Rough Copper Bomb",
+    "spell": 3923,
+    "crafts": 29,
+    "learn": "Trainer"
+   },
+   {
+    "from": 75,
+    "to": 90,
+    "mats": [
+     [
+      2836,
+      16,
+      "Coarse Stone"
+     ]
+    ],
+    "n": "Coarse Blasting Powder",
+    "spell": 3929,
+    "crafts": 16,
+    "learn": "Trainer"
+   },
+   {
+    "from": 90,
+    "to": 100,
+    "mats": [
+     [
+      4364,
+      45,
+      "Coarse Blasting Powder"
+     ],
+     [
+      2589,
+      15,
+      "Linen Cloth"
+     ]
+    ],
+    "n": "Coarse Dynamite",
+    "spell": 3931,
+    "crafts": 15,
+    "learn": "Trainer"
+   },
+   {
+    "from": 100,
+    "to": 105,
+    "mats": [
+     [
+      2842,
+      5,
+      "Silver Bar"
+     ]
+    ],
+    "n": "Silver Contact",
+    "spell": 3973,
+    "crafts": 5,
+    "learn": "Trainer"
+   },
+   {
+    "from": 105,
+    "to": 125,
+    "mats": [
+     [
+      2841,
+      50,
+      "Bronze Bar"
+     ],
+     [
+      2880,
+      25,
+      "Weak Flux"
+     ]
+    ],
+    "n": "Bronze Tube",
+    "spell": 3938,
+    "crafts": 25,
+    "learn": "Trainer"
+   },
+   {
+    "from": 125,
+    "to": 135,
+    "mats": [
+     [
+      4371,
+      10,
+      "Bronze Tube"
+     ],
+     [
+      1206,
+      10,
+      "Moss Agate"
+     ]
+    ],
+    "n": "Standard Scope",
+    "spell": 3978,
+    "crafts": 10,
+    "learn": "Trainer"
+   },
+   {
+    "from": 135,
+    "to": 150,
+    "mats": [
+     [
+      2841,
+      46,
+      "Bronze Bar"
+     ],
+     [
+      2592,
+      23,
+      "Wool Cloth"
+     ]
+    ],
+    "n": "Whirring Bronze Gizmo",
+    "spell": 3942,
+    "crafts": 23,
+    "learn": "Trainer"
+   },
+   {
+    "from": 150,
+    "to": 160,
+    "mats": [
+     [
+      2841,
+      24,
+      "Bronze Bar"
+     ],
+     [
+      2319,
+      12,
+      "Medium Leather"
+     ],
+     [
+      2592,
+      12,
+      "Wool Cloth"
+     ]
+    ],
+    "n": "Bronze Framework",
+    "spell": 3953,
+    "crafts": 12,
+    "learn": "Trainer"
+   },
+   {
+    "from": 160,
+    "to": 175,
+    "mats": [
+     [
+      4382,
+      15,
+      "Bronze Framework"
+     ],
+     [
+      4375,
+      15,
+      "Whirring Bronze Gizmo"
+     ],
+     [
+      4377,
+      30,
+      "Heavy Blasting Powder"
+     ],
+     [
+      2592,
+      30,
+      "Wool Cloth"
+     ]
+    ],
+    "n": "Explosive Sheep",
+    "spell": 3955,
+    "crafts": 15,
+    "learn": "Trainer"
+   },
+   {
+    "from": 175,
+    "to": 194,
+    "mats": [
+     [
+      7912,
+      102,
+      "Solid Stone"
+     ]
+    ],
+    "n": "Solid Blasting Powder",
+    "spell": 12585,
+    "crafts": 51,
+    "learn": "Trainer"
+   },
+   {
+    "from": 194,
+    "to": 195,
+    "mats": [
+     [
+      3859,
+      4,
+      "Steel Bar"
+     ]
+    ],
+    "n": "Gyromatic Micro-Adjustor",
+    "spell": 12590,
+    "crafts": 1,
+    "learn": "Trainer",
+    "note": "a tool: keep it (goggles and scopes need it)",
+    "tool": true
+   },
+   {
+    "from": 195,
+    "to": 200,
+    "mats": [
+     [
+      3860,
+      15,
+      "Mithril Bar"
+     ]
+    ],
+    "n": "Mithril Tube",
+    "spell": 12589,
+    "crafts": 5,
+    "learn": "Trainer"
+   },
+   {
+    "from": 200,
+    "to": 215,
+    "mats": [
+     [
+      3860,
+      18,
+      "Mithril Bar"
+     ],
+     [
+      4338,
+      18,
+      "Mageweave Cloth"
+     ],
+     [
+      10505,
+      18,
+      "Solid Blasting Powder"
+     ]
+    ],
+    "n": "Unstable Trigger",
+    "spell": 12591,
+    "crafts": 18,
+    "learn": "Trainer"
+   },
+   {
+    "from": 215,
+    "to": 238,
+    "mats": [
+     [
+      3860,
+      99,
+      "Mithril Bar"
+     ]
+    ],
+    "n": "Mithril Casing",
+    "spell": 12599,
+    "crafts": 33,
+    "learn": "Trainer"
+   },
+   {
+    "from": 238,
+    "to": 250,
+    "mats": [
+     [
+      10561,
+      30,
+      "Mithril Casing"
+     ],
+     [
+      10560,
+      15,
+      "Unstable Trigger"
+     ],
+     [
+      10505,
+      30,
+      "Solid Blasting Powder"
+     ]
+    ],
+    "n": "Hi-Explosive Bomb",
+    "spell": 12619,
+    "crafts": 15,
+    "learn": "Trainer"
+   },
+   {
+    "from": 250,
+    "to": 260,
+    "mats": [
+     [
+      12365,
+      54,
+      "Dense Stone"
+     ]
+    ],
+    "n": "Dense Blasting Powder",
+    "spell": 19788,
+    "crafts": 27,
+    "learn": "Trainer"
+   },
+   {
+    "from": 260,
+    "to": 285,
+    "mats": [
+     [
+      12359,
+      75,
+      "Thorium Bar"
+     ],
+     [
+      14047,
+      25,
+      "Runecloth"
+     ]
+    ],
+    "n": "Thorium Widget",
+    "spell": 19791,
+    "crafts": 25,
+    "learn": "Vendor",
+    "recipe": [
+     16042,
+     "Schematic: Thorium Widget"
+    ],
+    "npcs": [
+     [
+      5175,
+      "Gearcutter Cogspinner",
+      "Alliance"
+     ],
+     [
+      3413,
+      "Sovik",
+      "Horde"
+     ]
+    ]
+   },
+   {
+    "from": 285,
+    "to": 300,
+    "mats": [
+     [
+      12359,
+      90,
+      "Thorium Bar"
+     ]
+    ],
+    "n": "Thorium Tube",
+    "spell": 19795,
+    "crafts": 15,
+    "learn": "Vendor",
+    "recipe": [
+     16047,
+     "Schematic: Thorium Tube"
+    ],
+    "npcs": [
+     [
+      11185,
+      "Xizzer Fizzbolt"
+     ]
+    ]
+   }
+  ]
+ },
+ "Leatherworking": {
+  "source": "Wowhead",
+  "steps": [
+   {
+    "from": 1,
+    "to": 30,
+    "mats": [
+     [
+      2934,
+      96,
+      "Ruined Leather Scraps"
+     ]
+    ],
+    "n": "Light Leather",
+    "spell": 2881,
+    "crafts": 32,
+    "learn": "Known"
+   },
+   {
+    "from": 30,
+    "to": 45,
+    "mats": [
+     [
+      2318,
+      20,
+      "Light Leather"
+     ]
+    ],
+    "n": "Light Armor Kit",
+    "spell": 2152,
+    "crafts": 20,
+    "learn": "Known"
+   },
+   {
+    "from": 45,
+    "to": 55,
+    "mats": [
+     [
+      783,
+      10,
+      "Light Hide"
+     ],
+     [
+      4289,
+      10,
+      "Salt"
+     ]
+    ],
+    "n": "Cured Light Hide",
+    "spell": 3816,
+    "crafts": 10,
+    "learn": "Trainer"
+   },
+   {
+    "from": 55,
+    "to": 85,
+    "mats": [
+     [
+      2318,
+      105,
+      "Light Leather"
+     ],
+     [
+      2320,
+      70,
+      "Coarse Thread"
+     ]
+    ],
+    "n": "Embossed Leather Gloves",
+    "spell": 3756,
+    "crafts": 35,
+    "learn": "Trainer"
+   },
+   {
+    "from": 85,
+    "to": 100,
+    "mats": [
+     [
+      2318,
+      120,
+      "Light Leather"
+     ],
+     [
+      2320,
+      40,
+      "Coarse Thread"
+     ]
+    ],
+    "n": "Fine Leather Belt",
+    "spell": 3763,
+    "crafts": 20,
+    "learn": "Trainer"
+   },
+   {
+    "from": 100,
+    "to": 115,
+    "mats": [
+     [
+      2319,
+      180,
+      "Medium Leather"
+     ],
+     [
+      4340,
+      15,
+      "Gray Dye"
+     ],
+     [
+      2321,
+      15,
+      "Fine Thread"
+     ]
+    ],
+    "n": "Dark Leather Pants",
+    "spell": 7135,
+    "crafts": 15,
+    "learn": "Trainer"
+   },
+   {
+    "from": 115,
+    "to": 118,
+    "mats": [
+     [
+      2319,
+      28,
+      "Medium Leather"
+     ],
+     [
+      2321,
+      14,
+      "Fine Thread"
+     ],
+     [
+      4340,
+      7,
+      "Gray Dye"
+     ]
+    ],
+    "n": "Gray Leather Boots",
+    "spell": 2167,
+    "crafts": 7,
+    "learn": "Trainer"
+   },
+   {
+    "from": 118,
+    "to": 125,
+    "mats": [
+     [
+      4246,
+      7,
+      "Fine Leather Belt"
+     ],
+     [
+      4233,
+      7,
+      "Cured Medium Hide"
+     ],
+     [
+      2321,
+      14,
+      "Fine Thread"
+     ],
+     [
+      4340,
+      7,
+      "Gray Dye"
+     ]
+    ],
+    "n": "Dark Leather Belt",
+    "spell": 3766,
+    "crafts": 7,
+    "learn": "Trainer"
+   },
+   {
+    "from": 125,
+    "to": 135,
+    "mats": [
+     [
+      4235,
+      10,
+      "Heavy Hide"
+     ],
+     [
+      4289,
+      30,
+      "Salt"
+     ]
+    ],
+    "n": "Cured Heavy Hide",
+    "spell": 3818,
+    "crafts": 10,
+    "learn": "Trainer"
+   },
+   {
+    "from": 135,
+    "to": 143,
+    "mats": [
+     [
+      4246,
+      18,
+      "Fine Leather Belt"
+     ],
+     [
+      4233,
+      18,
+      "Cured Medium Hide"
+     ],
+     [
+      2321,
+      36,
+      "Fine Thread"
+     ],
+     [
+      4340,
+      18,
+      "Gray Dye"
+     ]
+    ],
+    "n": "Dark Leather Belt",
+    "spell": 3766,
+    "crafts": 18,
+    "learn": "Trainer"
+   },
+   {
+    "from": 143,
+    "to": 145,
+    "mats": [
+     [
+      4235,
+      12,
+      "Heavy Hide"
+     ],
+     [
+      4289,
+      36,
+      "Salt"
+     ]
+    ],
+    "n": "Cured Heavy Hide",
+    "spell": 3818,
+    "crafts": 12,
+    "learn": "Trainer"
+   },
+   {
+    "from": 145,
+    "to": 155,
+    "mats": [
+     [
+      2319,
+      100,
+      "Medium Leather"
+     ],
+     [
+      4233,
+      50,
+      "Cured Medium Hide"
+     ],
+     [
+      3389,
+      50,
+      "Elixir of Lesser Defense"
+     ],
+     [
+      3182,
+      50,
+      "Spider's Silk"
+     ],
+     [
+      2321,
+      50,
+      "Fine Thread"
+     ]
+    ],
+    "n": "Toughened Leather Gloves",
+    "spell": 3770,
+    "crafts": 25,
+    "learn": "Trainer"
+   },
+   {
+    "from": 155,
+    "to": 160,
+    "mats": [
+     [
+      4234,
+      40,
+      "Heavy Leather"
+     ],
+     [
+      4236,
+      5,
+      "Cured Heavy Hide"
+     ],
+     [
+      2321,
+      10,
+      "Fine Thread"
+     ]
+    ],
+    "n": "Barbaric Shoulders",
+    "spell": 7151,
+    "crafts": 5,
+    "learn": "Trainer"
+   },
+   {
+    "from": 160,
+    "to": 180,
+    "mats": [
+     [
+      4236,
+      80,
+      "Cured Heavy Hide"
+     ],
+     [
+      5500,
+      40,
+      "Iridescent Pearl"
+     ],
+     [
+      1529,
+      40,
+      "Jade"
+     ],
+     [
+      3864,
+      20,
+      "Citrine"
+     ],
+     [
+      2321,
+      20,
+      "Fine Thread"
+     ]
+    ],
+    "n": "Gem-studded Leather Belt",
+    "spell": 3778,
+    "crafts": 20,
+    "learn": "Vendor",
+    "recipe": [
+     14635,
+     "Pattern: Gem-studded Leather Belt"
+    ],
+    "npcs": [
+     [
+      2699,
+      "Rikqiz"
+     ]
+    ]
+   },
+   {
+    "from": 180,
+    "to": 185,
+    "mats": [
+     [
+      4234,
+      96,
+      "Heavy Leather"
+     ],
+     [
+      4236,
+      12,
+      "Cured Heavy Hide"
+     ],
+     [
+      2321,
+      24,
+      "Fine Thread"
+     ]
+    ],
+    "n": "Barbaric Shoulders",
+    "spell": 7151,
+    "crafts": 12,
+    "learn": "Trainer"
+   },
+   {
+    "from": 185,
+    "to": 190,
+    "mats": [
+     [
+      4236,
+      28,
+      "Cured Heavy Hide"
+     ],
+     [
+      5500,
+      14,
+      "Iridescent Pearl"
+     ],
+     [
+      1529,
+      14,
+      "Jade"
+     ],
+     [
+      3864,
+      7,
+      "Citrine"
+     ],
+     [
+      2321,
+      7,
+      "Fine Thread"
+     ]
+    ],
+    "n": "Gem-studded Leather Belt",
+    "spell": 3778,
+    "crafts": 7,
+    "learn": "Vendor",
+    "recipe": [
+     14635,
+     "Pattern: Gem-studded Leather Belt"
+    ],
+    "npcs": [
+     [
+      2699,
+      "Rikqiz"
+     ]
+    ]
+   },
+   {
+    "from": 190,
+    "to": 200,
+    "mats": [
+     [
+      4234,
+      80,
+      "Heavy Leather"
+     ],
+     [
+      4236,
+      20,
+      "Cured Heavy Hide"
+     ],
+     [
+      4291,
+      20,
+      "Silken Thread"
+     ]
+    ],
+    "n": "Guardian Gloves",
+    "spell": 7156,
+    "crafts": 20,
+    "learn": "Trainer"
+   },
+   {
+    "from": 200,
+    "to": 210,
+    "mats": [
+     [
+      4304,
+      100,
+      "Thick Leather"
+     ],
+     [
+      4291,
+      20,
+      "Silken Thread"
+     ]
+    ],
+    "n": "Thick Armor Kit",
+    "spell": 10487,
+    "crafts": 20,
+    "learn": "Trainer"
+   },
+   {
+    "from": 210,
+    "to": 225,
+    "mats": [
+     [
+      4304,
+      210,
+      "Thick Leather"
+     ],
+     [
+      4291,
+      60,
+      "Silken Thread"
+     ]
+    ],
+    "n": "Nightscape Pants",
+    "spell": 10548,
+    "crafts": 15,
+    "learn": "Trainer"
+   },
+   {
+    "from": 225,
+    "to": 230,
+    "mats": [
+     [
+      8170,
+      25,
+      "Rugged Leather"
+     ]
+    ],
+    "n": "Rugged Armor Kit",
+    "spell": 19058,
+    "crafts": 5,
+    "learn": "Trainer"
+   },
+   {
+    "from": 230,
+    "to": 240,
+    "mats": [
+     [
+      4304,
+      280,
+      "Thick Leather"
+     ],
+     [
+      4291,
+      80,
+      "Silken Thread"
+     ]
+    ],
+    "n": "Nightscape Pants",
+    "spell": 10548,
+    "crafts": 20,
+    "learn": "Trainer"
+   },
+   {
+    "from": 240,
+    "to": 255,
+    "mats": [
+     [
+      8170,
+      120,
+      "Rugged Leather"
+     ],
+     [
+      2325,
+      15,
+      "Black Dye"
+     ],
+     [
+      14341,
+      15,
+      "Rune Thread"
+     ]
+    ],
+    "n": "Wicked Leather Gauntlets",
+    "spell": 19049,
+    "crafts": 15,
+    "learn": "Vendor",
+    "recipe": [
+     15725,
+     "Pattern: Wicked Leather Gauntlets"
+    ],
+    "npcs": [
+     [
+      12942,
+      "Leonard Porter",
+      "Alliance"
+     ],
+     [
+      12943,
+      "Werg Thickblade",
+      "Horde"
+     ]
+    ]
+   },
+   {
+    "from": 255,
+    "to": 260,
+    "mats": [
+     [
+      8170,
+      24,
+      "Rugged Leather"
+     ],
+     [
+      15408,
+      24,
+      "Heavy Scorpid Scale"
+     ],
+     [
+      14341,
+      6,
+      "Rune Thread"
+     ]
+    ],
+    "n": "Heavy Scorpid Bracers",
+    "spell": 19048,
+    "crafts": 6,
+    "learn": "Vendor",
+    "recipe": [
+     15724,
+     "Pattern: Heavy Scorpid Bracers"
+    ],
+    "npcs": [
+     [
+      12956,
+      "Zannok Hidepiercer"
+     ]
+    ]
+   },
+   {
+    "from": 260,
+    "to": 270,
+    "mats": [
+     [
+      8170,
+      160,
+      "Rugged Leather"
+     ],
+     [
+      2325,
+      20,
+      "Black Dye"
+     ],
+     [
+      14341,
+      20,
+      "Rune Thread"
+     ]
+    ],
+    "n": "Wicked Leather Gauntlets",
+    "spell": 19049,
+    "crafts": 20,
+    "learn": "Vendor",
+    "recipe": [
+     15725,
+     "Pattern: Wicked Leather Gauntlets"
+    ],
+    "npcs": [
+     [
+      12942,
+      "Leonard Porter",
+      "Alliance"
+     ],
+     [
+      12943,
+      "Werg Thickblade",
+      "Horde"
+     ]
+    ]
+   },
+   {
+    "from": 270,
+    "to": 300,
+    "mats": [
+     [
+      8170,
+      264,
+      "Rugged Leather"
+     ],
+     [
+      15408,
+      396,
+      "Heavy Scorpid Scale"
+     ],
+     [
+      15407,
+      33,
+      "Cured Rugged Hide"
+     ],
+     [
+      14341,
+      33,
+      "Rune Thread"
+     ]
+    ],
+    "n": "Heavy Scorpid Helm",
+    "spell": 19088,
+    "crafts": 33,
+    "learn": "Vendor",
+    "recipe": [
+     15762,
+     "Pattern: Heavy Scorpid Helm"
+    ],
+    "npcs": [
+     [
+      12956,
+      "Zannok Hidepiercer"
+     ]
     ]
    }
   ]

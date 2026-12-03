@@ -469,6 +469,7 @@ table.gbest tr.on td { font-weight: 700; }
 .tsm-copy { margin-left: 8px; font-size: .74rem; padding: 1px 8px; font-family: var(--body); letter-spacing: 0; text-transform: none; }
 .tsm-line { font-size: .86rem; }
 .pp-mode { display: flex; gap: 6px; margin: 0 0 8px; } .pp-mode button[aria-pressed="true"] { border-color: var(--brass); color: var(--brass); }
+.pp-note { font-size: .84rem; color: var(--muted); margin: 2px 0 2px; } .pp-tool { color: var(--brass); }
 .pp-stages li.pp-done { color: var(--muted); } .pp-stages li.pp-done a { color: var(--muted); }
 .pp-resale { display: block; font-size: .86rem; color: var(--muted); margin: 0 0 6px; }
 .mk-head { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; margin-bottom: 8px; }
@@ -5037,9 +5038,13 @@ details.ab-lv[open] .ab-strip { display: none; }
       else if (st.learn === "Trainer") { learn.append(document.createTextNode(" · learn at your trainer")); const tp = trainerPrice(st.n); if (tp) learn.append(document.createTextNode(" "), moneyEl(tp.cost)); }
       else if (st.learn === "Vendor" && st.recipe) {
         learn.append(document.createTextNode(" · buy "), whA("item", st.recipe[0], st.recipe[1], "who"));
-        if (st.npc) learn.append(document.createTextNode(" from "), whA("npc", st.npc[0], st.npc[1], "who"), document.createTextNode(st.npc[2] ? ` (${st.npc[2]})` : ""));
+        // the vendor for your faction (or one anyone can use); the other faction's only when there's no other
+        const npcs = st.npcs || (st.npc ? [st.npc] : []), fac = myFaction();
+        const mine = npcs.filter((x) => !x[2] || x[2] === fac), show = mine.length ? mine : npcs;
+        show.forEach((x, i) => learn.append(document.createTextNode(i ? " or " : " from "), whA("npc", x[0], x[1], "who"), document.createTextNode(x[2] && x[2] !== fac ? ` (${x[2]})` : "")));
       } else if (st.learn) learn.append(document.createTextNode(" · " + st.learn.toLowerCase()));
       li.append(learn);
+      if (st.note && !done) li.append(el("div", st.tool ? "pp-note pp-tool" : "pp-note", (st.tool ? "🔧 " : "") + st.note.charAt(0).toUpperCase() + st.note.slice(1) + "."));
       if (!done) {
         const d = el("div", "pp-mats");
         for (const [id, q, nm] of g.mats) {

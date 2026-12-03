@@ -35,4 +35,5 @@ Facts only from every source (IDs, levels, coordinates, names, which boss drops 
 
 - `app/public/profession-guides-forever.json`, from `curate_profession_guide.py <Profession> <pasted file>`.
 - Source: the "Leveling Steps" table on Wowhead's WoW Forever profession guides, copied from the page with its links by the owner. Only facts are kept: skill ranges, recipes (spell ids), crafts, materials, and where a recipe comes from (Known, Trainer, Vendor with its pattern and NPC). The paste stays outside the repository; Wowhead's guide text isn't copied, and the page credits Wowhead.
-- Refresh: paste the table again into a file and rerun the script for that profession. Tailoring: 2026-12-02.
+- Refresh: paste the table again into a file and rerun the script for that profession. Tailoring: 2026-12-02. Alchemy, Blacksmithing, Enchanting, Engineering, Leatherworking: 2026-12-03.
+- Notes on steps (tools to keep, special trainers, Enchanting's disenchant step) are our own short wording in the script's `NOTES`, not the guide's text.
