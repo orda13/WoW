@@ -5335,7 +5335,9 @@ details.ab-lv[open] .ab-strip { display: none; }
   const GA = { data: null, loading: false, zone: null };
   const GCOL = { orange: "#ff8040", yellow: "#ffff00", green: "#40c040", grey: "#9d9d9d", red: "#ff2020", unknown: "#ffffff" };
   // gathering colours: orange until 25 points past the requirement, yellow until 50, green until 100, then grey
-  const gColor = (sk, skill) => sk == null || skill == null ? "unknown" : skill < sk ? "red" : skill < sk + 25 ? "orange" : skill < sk + 50 ? "yellow" : skill < sk + 100 ? "green" : "grey";
+  // a node's colour at your skill: herbs and ore are orange from their skill, yellow from +25, green from +65 and grey
+  // (no more skill) from +100; skinning keeps yellow to +50
+  const gColor = (sk, skill, kind) => sk == null || skill == null ? "unknown" : skill < sk ? "red" : skill < sk + 25 ? "orange" : skill < sk + (kind === "Skinning" ? 50 : 65) ? "yellow" : skill < sk + 100 ? "green" : "grey";
   function loadGather() {
     if (GA.data || GA.loading) return;
     GA.loading = true;
@@ -5371,7 +5373,7 @@ details.ab-lv[open] .ab-strip { display: none; }
     for (const [zid, zn] of Object.entries(GA.data.zones)) {
       if (lvl && !reachable(zn, lvl)) continue;
       const c = { orange: 0, yellow: 0, green: 0 }, names = new Set(); let lo = Infinity, hi = 0;
-      for (const n of nodes) { const pts = n.spawns[zid]; if (!pts) continue; const col = gColor(n.sk, skill); if (c[col] != null) { c[col] += pts.length; if (want.has(col)) { names.add(n.n); if (n.lv) { lo = Math.min(lo, n.lv[0]); hi = Math.max(hi, n.lv[1]); } } } }
+      for (const n of nodes) { const pts = n.spawns[zid]; if (!pts) continue; const col = gColor(n.sk, skill, n.kind); if (c[col] != null) { c[col] += pts.length; if (want.has(col)) { names.add(n.n); if (n.lv) { lo = Math.min(lo, n.lv[0]); hi = Math.max(hi, n.lv[1]); } } } }
       const score = c.orange + c.yellow * 0.7 + (green ? c.green * 0.3 : 0);
       if (score > 0 || nodes.some((n) => n.spawns[zid])) rank.push({ zid, zn, c, score, names: [...names], lv: hi ? [lo, hi] : null });
     }
@@ -5476,7 +5478,7 @@ details.ab-lv[open] .ab-strip { display: none; }
     const routePts = [], legend = new Map();
     for (const n of nodes) {
       const pts = n.spawns[zid]; if (!pts) continue;
-      const col = gColor(n.sk, skill);
+      const col = gColor(n.sk, skill, n.kind);
       if (col === "grey" && !$("gGrey").checked) continue;
       legend.set(n.n, { col, sk: n.sk, lv: n.lv, count: (legend.get(n.n)?.count || 0) + pts.length });
       for (const [x, y] of pts) {
@@ -5494,7 +5496,7 @@ details.ab-lv[open] .ab-strip { display: none; }
     const pooled = $("gPool").checked ? ((S.gpool && S.gpool.g) || []).filter((r) => r[1] === zn && !!r[4] === skin && byId.has(r[0])) : [];
     let pooledShown = 0;
     for (const r of pooled) {
-      const n = byId.get(r[0]), col = gColor(n.sk, skill);
+      const n = byId.get(r[0]), col = gColor(n.sk, skill, n.kind);
       if (col === "grey" && !$("gGrey").checked) continue;
       pooledShown++;
       const d = mk("rect", { x: r[2] - 0.45, y: r[3] - 0.68, width: 0.9, height: 1.35, class: "gpool", fill: GCOL[col] || "#fff", transform: `rotate(45 ${r[2]} ${r[3]})` });
