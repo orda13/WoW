@@ -3937,7 +3937,8 @@ details.ab-lv[open] .ab-strip { display: none; }
     const w = weekdayIndex([String(m.id)]), ok = w.pct.filter((x) => x != null); if (ok.length < 5) return "";
     return `; usually cheapest on ${WDF[w.pct.indexOf(Math.min(...ok))]}s`;
   }
-  const ppResale = () => { try { return localStorage.getItem("ll-pp-resale") !== "0"; } catch { return true; } };
+  // off unless you tick it: the planner's job is the cheapest route from what your characters hold
+  const ppResale = () => { try { return localStorage.getItem("ll-pp-resale") === "1"; } catch { return false; } };
   function craftPath(prof, k, skip) {
     const recipes = RC.data.recipes.filter((e) => e.p === prof && e.su && e.rg && e.rg.length && !skip[e.n]);
     const mine = new Map(), alts = new Map();
@@ -5020,60 +5021,82 @@ details.ab-lv[open] .ab-strip { display: none; }
     }
     return bar;
   }
+  // Wowhead's steps as written: every step's full crafts and materials (it doesn't change with your skill or bags),
+  // priced from what you've seen: each material at its cheapest (vendor with your discount, auction house, or making
+  // it), what each step costs, what learning its recipe costs, and what the made item sells for. The step at your
+  // skill is marked. (Our planner is the one that adjusts to your bags, bank and skill.)
+  const srcName = (f) => (f === "auction" ? "auction house" : f === "made" ? "make them" : "vendor");
+  function guideRecipeCost(st, prof) {
+    if (st.learn === "Trainer") { const tp = trainerPrice(st.n); return tp ? { p: tp.cost, from: "trainer" } : null; }
+    if (st.learn === "Vendor" && st.recipe) {
+      const id = st.recipe[0], opts = [];
+      const e = RC.data && RC.data.recipes.find((x) => x.n === st.n && x.p === prof);
+      const l = e && (e.learn || []).find((x) => x.i === id);
+      const sg = seenGold(((l && l.v) || []).map((x) => x.id), id);
+      if (sg) opts.push({ p: sg.p, from: "vendor" }); else if (l && l.price) opts.push({ p: listed(l.price), from: "vendor" });
+      const a = ahPrice(id); if (a) opts.push({ p: a.p, from: "auction house" });
+      return opts.length ? opts.reduce((x, y) => (y.p < x.p ? y : x)) : null;
+    }
+    return null;
+  }
   function guideView(prof, k, G) {
     const skill = k.skill || 0, box = el("div");
-    box.append(el("p", "hint", `${G.source || "Wowhead"}'s step-by-step ${prof} guide, from your skill (${skill}): what's left of each step, the materials you have on any character, and what's still to get. Its numbers are the guide's; crafts on yellow or green recipes can take more than it says.`));
+    box.append(el("p", "hint", `${G.source || "Wowhead"}'s step-by-step ${prof} guide as written: every step in full, priced at the cheapest you've seen (vendor, auction house, or making it). Our planner is the one that adjusts to your skill and to what's in your characters' bags and banks.`));
     const ol = el("ol", "pp-stages all"), totals = new Map();
-    let n = 0, current = false;
-    for (const g of guideLeft(G, skill)) {
-      const st = g.st, done = !g.crafts, li = el("li", done ? "pp-done" : !current ? "now" : null);
-      if (!done) current = true;
-      li.value = ++n;
-      const head = el("b"); head.append(document.createTextNode(`${st.from}–${st.to}: ${done ? "" : g.crafts + "× "}`), whA("spell", st.spell, st.n, "who"));
-      li.append(head);
+    let n = 0, all = 0, recipes = 0, unpriced = new Set();
+    for (const st of G.steps) {
+      const here = skill >= st.from && skill < st.to;
+      const li = el("li", here ? "now" : null); li.value = ++n;
+      const head = el("b"); head.append(document.createTextNode(`${st.from}–${st.to}: ${st.crafts}× `), whA("spell", st.spell, st.n, "who")); li.append(head);
+      if (here) li.append(el("span", "pill go", " you're here "));
+      // where it's learned, and what that costs
       const known = k.set.has(st.n.toLowerCase());
       const learn = el("span", "muted");
-      if (done) learn.append(document.createTextNode(" · done"));
-      else if (known || st.learn === "Known") learn.append(document.createTextNode(" · known"));
-      else if (st.learn === "Trainer") { learn.append(document.createTextNode(" · learn at your trainer")); const tp = trainerPrice(st.n); if (tp) learn.append(document.createTextNode(" "), moneyEl(tp.cost)); }
+      if (known || st.learn === "Known") learn.append(document.createTextNode(known && st.learn !== "Known" ? " · you know it" : " · known"));
+      else if (st.learn === "Trainer") learn.append(document.createTextNode(" · learn at your trainer"));
       else if (st.learn === "Vendor" && st.recipe) {
         learn.append(document.createTextNode(" · buy "), whA("item", st.recipe[0], st.recipe[1], "who"));
-        // the vendor for your faction (or one anyone can use); the other faction's only when there's no other
         const npcs = st.npcs || (st.npc ? [st.npc] : []), fac = myFaction();
         const mine = npcs.filter((x) => !x[2] || x[2] === fac), show = mine.length ? mine : npcs;
         show.forEach((x, i) => learn.append(document.createTextNode(i ? " or " : " from "), whA("npc", x[0], x[1], "who"), document.createTextNode(x[2] && x[2] !== fac ? ` (${x[2]})` : "")));
       } else if (st.learn) learn.append(document.createTextNode(" · " + st.learn.toLowerCase()));
       li.append(learn);
-      if (st.note && !done) li.append(el("div", st.tool ? "pp-note pp-tool" : "pp-note", (st.tool ? "🔧 " : "") + st.note.charAt(0).toUpperCase() + st.note.slice(1) + "."));
-      if (!done) {
-        const d = el("div", "pp-mats");
-        for (const [id, q, nm] of g.mats) {
-          const have = heldCount(nm), t = totals.get(nm) || { id, q: 0 }; t.q += q; totals.set(nm, t);
-          const c = el("span", "pp-mat " + (have >= q ? "have" : "get"));
+      const rc = !known && st.learn !== "Known" ? guideRecipeCost(st, prof) : null;
+      if (rc) { li.append(document.createTextNode(" ")); li.append(moneyEl(rc.p)); li.append(el("span", "muted", ` (${rc.from})`)); recipes += rc.p; }
+      if (st.note) li.append(el("div", st.tool ? "pp-note pp-tool" : "pp-note", (st.tool ? "🔧 " : "") + st.note.charAt(0).toUpperCase() + st.note.slice(1) + "."));
+      // the materials, each priced at its cheapest, and the step's cost
+      if (st.mats.length) {
+        const d = el("div", "pp-mats"); let stepCost = 0, stepMissing = 0;
+        for (const [id, q, nm] of st.mats) {
+          const t = totals.get(nm) || { id, q: 0 }; t.q += q; totals.set(nm, t);
+          const pr = matPrice(nm), c = el("span", "pp-mat get");
           c.append(whA("item", id, nm, "who"), el("span", "num pp-q", ` ×${q}`));
-          if (have) { const st2 = el("span", "pp-st"); st2.append(el("span", "pp-have", `✓ ${Math.min(have, q)} on your characters`)); c.append(st2); }
-          d.append(c);
+          const stx = el("span", "pp-st");
+          if (pr) {
+            const g2 = el("span", "pp-get"); g2.append(moneyEl(pr.p * q), el("span", "pp-src", " " + srcName(pr.from)));
+            g2.title = `${money(pr.p)} each${(pr.alt || []).length ? "; " + pr.alt.map((o) => `${srcName(o.from)} ${money(o.p)} each`).join(", ") : ""}${buyDayText(nm)}`;
+            stx.append(g2); stepCost += pr.p * q;
+          } else { stx.append(el("span", "muted", "no price seen")); stepMissing++; unpriced.add(nm); }
+          c.append(stx); d.append(c);
         }
         li.append(d);
+        const line = el("div", "pp-note"); line.append(document.createTextNode("Step about "), moneyEl(stepCost), document.createTextNode(stepMissing ? ` (plus ${stepMissing} without a price)` : ""));
+        // what the made item sells for
+        const e = RC.data && RC.data.recipes.find((x) => x.n === st.n && x.p === prof);
+        const sell = e && e.ci ? ahValue(e.ci) : 0;
+        if (sell) { line.append(document.createTextNode(" · each one sells for "), moneyEl(sell), document.createTextNode(" at the auction house")); }
+        li.append(line);
+        all += stepCost;
       }
       ol.append(li);
     }
     box.append(ol);
-    // still to get for the rest of the way, after what your characters hold
-    const need = [...totals].map(([nm, t]) => ({ nm, id: t.id, q: Math.max(0, t.q - heldCount(nm)) })).filter((x) => x.q > 0);
-    if (need.length) {
-      const sb = el("div", "pp-buy"); sb.append(el("span", "label", "Still to get for the rest of the way "), tsmButton(need.map((x) => String(x.id)), "materials to get"));
-      const ul = el("ul", "pp-list"); let total = 0, unpriced = 0;
-      for (const x of need.sort((a, b) => b.q - a.q)) {
-        const li = el("li"); li.append(document.createTextNode(`${x.q} × `), whA("item", x.id, x.nm, "who"));
-        const pr = matPrice(x.nm);
-        if (pr) { li.append(el("span", "muted", " · about "), moneyEl(pr.p * x.q), el("span", "muted", ` (${pr.from === "auction" ? "auction house" : pr.from === "made" ? "make them" : "vendor"})`)); total += pr.p * x.q; } else unpriced++;
-        ul.append(li);
-      }
-      sb.append(ul);
-      const f = el("p", "muted"); f.append(document.createTextNode("About "), moneyEl(total), document.createTextNode(` in all at prices you've seen${unpriced ? `, plus ${unpriced} material${unpriced === 1 ? "" : "s"} without a price` : ""}. Bolts and other things you make count at their materials' price where that's cheaper.`));
-      sb.append(f); box.append(sb);
-    }
+    // the whole guide's materials: how many in all, the price, and (for reference) what your characters hold
+    const rows = [...totals].map(([nm, t]) => ({ nm, id: t.id, q: t.q, pr: matPrice(nm), have: heldCount(nm) })).sort((a, b) => (b.pr ? b.pr.p * b.q : 0) - (a.pr ? a.pr.p * a.q : 0));
+    const sb = el("div", "pp-buy"); sb.append(el("span", "label", "Materials for the whole guide "), tsmButton(rows.map((x) => String(x.id)), "the guide's materials"));
+    sb.append(marketTableRows(["Material", "Need", "Price each", "Cost", "Where", "Your characters have"], rows, (x) => [whA("item", x.id, x.nm, "who"), String(x.q), x.pr ? moneyEl(x.pr.p) : "–", x.pr ? moneyEl(x.pr.p * x.q) : el("span", "muted", "no price seen"), x.pr ? srcName(x.pr.from) : "–", x.have ? String(x.have) : "–"]));
+    const f = el("p", "muted"); f.append(document.createTextNode("The whole guide: about "), moneyEl(all), document.createTextNode(" in materials"), ...(recipes ? [document.createTextNode(" and "), moneyEl(recipes), document.createTextNode(" in recipes")] : []), document.createTextNode(` at prices you've seen${unpriced.size ? `, plus ${unpriced.size} material${unpriced.size === 1 ? "" : "s"} without a price` : ""}. Bolts, bars and other things you can make count at their materials' price where that's cheaper.`));
+    sb.append(f); box.append(sb);
     box.append(el("p", "muted", `Steps and numbers from ${G.source || "Wowhead"}'s Forever ${prof} guide.`));
     return box;
   }
