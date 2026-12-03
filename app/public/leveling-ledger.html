@@ -469,6 +469,7 @@ table.gbest tr.on td { font-weight: 700; }
 .tsm-copy { margin-left: 8px; font-size: .74rem; padding: 1px 8px; font-family: var(--body); letter-spacing: 0; text-transform: none; }
 .tsm-line { font-size: .86rem; }
 .pp-mode { display: flex; gap: 6px; margin: 0 0 8px; } .pp-mode button[aria-pressed="true"] { border-color: var(--brass); color: var(--brass); }
+.pp-stretch { font-weight: 600; margin: 4px 0 6px; }
 .pp-note { font-size: .84rem; color: var(--muted); margin: 2px 0 2px; } .pp-tool { color: var(--brass); }
 .pp-stages li.pp-done { color: var(--muted); } .pp-stages li.pp-done a { color: var(--muted); }
 .pp-resale { display: block; font-size: .86rem; color: var(--muted); margin: 0 0 6px; }
@@ -3938,6 +3939,8 @@ details.ab-lv[open] .ab-strip { display: none; }
     return `; usually cheapest on ${WDF[w.pct.indexOf(Math.min(...ok))]}s`;
   }
   // off unless you tick it: the planner's job is the cheapest route from what your characters hold
+  // the planner avoids green recipes when an orange or yellow one can be priced (on unless unticked)
+  const ppNoGreen = () => { try { return localStorage.getItem("ll-pp-nogreen") !== "0"; } catch { return true; } };
   const ppResale = () => { try { return localStorage.getItem("ll-pp-resale") === "1"; } catch { return false; } };
   function craftPath(prof, k, skip) {
     const recipes = RC.data.recipes.filter((e) => e.p === prof && e.su && e.rg && e.rg.length && !skip[e.n]);
@@ -3956,7 +3959,7 @@ details.ab-lv[open] .ab-strip { display: none; }
       }
       if (blocked) { stages.push({ milestone: `At ${blocked.cap}: ${blocked.rank} ${prof} needs level ${blocked.lvl} (you're ${lv}). The plan picks up again once you get there.`, at: skill }); stop = null; break; }
       if (skill >= max) break;
-      let best = null;
+      let best = null, bestGreen = null;
       for (const e of recipes) {
         const isK = k.set.has(e.n.toLowerCase()) || learned.has(e.n);
         let learnCost = 0, how = null;
@@ -3993,11 +3996,15 @@ details.ab-lv[open] .ab-strip { display: none; }
         // what you make can be sold: half its auction price after the cut counts as money back (not every one sells)
         const resale = ppResale() && e.ci ? Math.floor(ahValue(e.ci) * 0.95) * (e.qty || 1) * crafts * 0.5 : 0;
         const per = cost - resale + (unknown ? 1e7 : 0) + learnCost / pointsLeft;
-        if (!best || per < best.per) best = { e, per, chance, how };
+        // green recipes only give a point now and then: kept aside, used when nothing orange or yellow can be priced
+        if (c === "green" && ppNoGreen()) { if (!bestGreen || per < bestGreen.per) bestGreen = { e, per, chance, how, green: true }; }
+        else if (!best || per < best.per) best = { e, per, chance, how, green: c === "green" };
       }
+      if (!best || (best.per >= 1e7 && bestGreen && bestGreen.per < 1e7)) best = bestGreen || best;
       if (!best) { stop = skill; break; }
       const e = best.e, crafts = Math.ceil(1 / best.chance);
-      if (!cur || cur.e !== e) { cur = { e, from: skill, to: skill, crafts: 0, need: new Map(), mine: new Map(), buy: new Map(), alts: new Map(), cost: new Map(), how: learned.has(e.n) ? null : best.how }; stages.push(cur); }
+      if (!cur || cur.e !== e) { cur = { e, from: skill, to: skill, crafts: 0, need: new Map(), mine: new Map(), buy: new Map(), alts: new Map(), cost: new Map(), how: learned.has(e.n) ? null : best.how, green: 0 }; stages.push(cur); }
+      if (best.green) cur.green++;
       if (best.how) learned.add(e.n);
       cur.crafts += crafts; cur.to = skill + 1;
       for (const [n, q] of e.rg) {
@@ -5039,9 +5046,49 @@ details.ab-lv[open] .ab-strip { display: none; }
     }
     return null;
   }
+  // How far what your characters hold takes you along a plan: the plan uses held materials first, stage by stage, so
+  // the first stage that has something to get is where they run out (part way through, by the crafts they cover).
+  function planStretch(stages, skill) {
+    let reach = skill;
+    for (const g of stages) {
+      if (g.milestone) continue;
+      const toGet = [...g.buy.values()].reduce((a, b) => a + b, 0);
+      if (!toGet) { reach = g.to; continue; }
+      let can = g.crafts;
+      for (const [n, q] of g.need) can = Math.min(can, Math.floor((q - (g.buy.get(n) || 0)) / (q / g.crafts)));
+      return { reach: g.from + Math.floor((g.to - g.from) * can / Math.max(1, g.crafts)), at: g, can, all: false };
+    }
+    return { reach, all: true };
+  }
+  // the same along a written guide, from your skill: what your characters hold, used step by step (the current step
+  // only for what's left of it); for each step, how many of its crafts that covers
+  function guideStretch(G, skill) {
+    const pool = new Map(), per = new Map(); let reach = skill, stopped = null;
+    for (const g of guideLeft(G, skill)) {
+      if (!g.crafts) continue;
+      if (stopped) { per.set(g.st, 0); continue; }
+      let can = g.crafts;
+      for (const [, q, nm] of g.st.mats) { if (!pool.has(nm)) pool.set(nm, heldCount(nm)); can = Math.min(can, Math.floor(pool.get(nm) / (q / g.st.crafts))); }
+      for (const [, q, nm] of g.st.mats) pool.set(nm, pool.get(nm) - can * (q / g.st.crafts));
+      per.set(g.st, can);
+      const start = Math.max(g.st.from, skill);
+      if (can < g.crafts) { reach = start + Math.floor((g.st.to - start) * can / g.crafts); stopped = g.st; }
+      else reach = g.st.to;
+    }
+    return { reach, per, stopped };
+  }
+  const stretchLine = (r, skill, cap) => {
+    const p = el("p", "pp-stretch");
+    if (r.all) p.textContent = `✓ What your characters hold covers the whole way (${skill} to ${cap}).`;
+    else if (r.reach <= skill) p.textContent = `What your characters hold doesn't cover the next step yet: everything from ${skill} needs materials to get.`;
+    else p.textContent = `What your characters hold takes you from ${skill} to about ${r.reach}; past that you'll need materials to get.`;
+    return p;
+  };
   function guideView(prof, k, G) {
     const skill = k.skill || 0, box = el("div");
     box.append(el("p", "hint", `${G.source || "Wowhead"}'s step-by-step ${prof} guide as written: every step in full, priced at the cheapest you've seen (vendor, auction house, or making it). Our planner is the one that adjusts to your skill and to what's in your characters' bags and banks.`));
+    const gs = guideStretch(G, skill), last = G.steps[G.steps.length - 1].to;
+    box.append(stretchLine({ reach: gs.reach, all: !gs.stopped && gs.reach >= last }, skill, last));
     const ol = el("ol", "pp-stages all"), totals = new Map();
     let n = 0, all = 0, recipes = 0, unpriced = new Set();
     for (const st of G.steps) {
@@ -5049,6 +5096,11 @@ details.ab-lv[open] .ab-strip { display: none; }
       const li = el("li", here ? "now" : null); li.value = ++n;
       const head = el("b"); head.append(document.createTextNode(`${st.from}–${st.to}: ${st.crafts}× `), whA("spell", st.spell, st.n, "who")); li.append(head);
       if (here) li.append(el("span", "pill go", " you're here "));
+      // what your characters hold covers of this step (from your skill on)
+      if (gs.per.has(st)) {
+        const can = gs.per.get(st), left = guideLeft({ steps: [st] }, skill)[0].crafts;
+        li.append(document.createTextNode(" "), el("span", can >= left ? "pill known" : can > 0 ? "pill kind" : "pill miss", can >= left ? "✓ you have the materials" : can > 0 ? `you have enough for ${can} of ${left}` : "materials to get"));
+      }
       // where it's learned, and what that costs
       const known = k.set.has(st.n.toLowerCase());
       const learn = el("span", "muted");
@@ -5167,6 +5219,11 @@ details.ab-lv[open] .ab-strip { display: none; }
       // the materials still to get, for TSM's shopping
       const toBuy = [...new Set(stages.flatMap((g) => g.buy ? [...g.buy.keys()] : []))].map((n) => MAT.byName && MAT.byName.get(String(n).toLowerCase())).filter(Boolean).map((m) => String(m.id));
       if (toBuy.length) { const tb = el("div", "pp-resale"); tb.append(tsmButton(toBuy, "materials to buy"), document.createTextNode(" the materials this plan still needs, for a TSM shopping group")); sec.append(tb); }
+      const ps = planStretch(stages, k.skill || 0);
+      sec.append(stretchLine(ps, k.skill || 0, (stages.filter((g) => !g.milestone).slice(-1)[0] || {}).to || 300));
+      const ng = el("label", "pp-resale"), ncb = el("input"); ncb.type = "checkbox"; ncb.checked = ppNoGreen();
+      ncb.onchange = () => { try { localStorage.setItem("ll-pp-nogreen", ncb.checked ? "1" : "0"); } catch {} renderProfPlan(); };
+      ng.append(ncb, document.createTextNode(" Avoid green recipes when an orange or yellow one will do (green ones give a point only now and then)")); sec.append(ng);
       const ol = el("ol", "pp-stages"); let total = 0, shown = 0, crafted = 0, resaleTotal = 0;
       // count what you make as money back (remembered)
       const rs = el("label", "pp-resale"), rcb = el("input"); rcb.type = "checkbox"; rcb.checked = ppResale();
@@ -5177,6 +5234,8 @@ details.ab-lv[open] .ab-strip { display: none; }
         if (g.milestone) { ol.append(el("li", "pp-mile", g.milestone)); continue; }
         const li = el("li", crafted === 0 ? "now" : null); crafted++; li.value = crafted;
         li.append(el("b", null, `${g.from}–${g.to}: ${g.crafts}× ${g.e.n}`));
+        { const toGet = [...g.buy.values()].reduce((a, b) => a + b, 0); li.append(document.createTextNode(" "), el("span", !toGet ? "pill known" : "pill kind", !toGet ? "✓ you have the materials" : ps.at === g && ps.can > 0 ? `you have enough for ${ps.can} of ${g.crafts}` : "materials to get")); }
+        if (g.green) li.append(el("span", "muted", " · green for part of it: points come now and then, so it can take more crafts"));
         const sellEach = g.e.ci ? ahValue(g.e.ci) : 0;
         if (sellEach) { li.append(el("span", "muted", " · sells for "), moneyEl(sellEach), el("span", "muted", " each")); resaleTotal += Math.floor(sellEach * 0.95) * (g.e.qty || 1) * g.crafts; }
         if (g.how) { li.append(el("span", "muted", g.how.kind === "trainer" ? " · learn at your trainer" : g.how.kind === "auction" ? ` · buy ${g.how.item || "the recipe"} on the auction house` : ` · buy ${g.how.item || "the recipe"} from ${g.how.v ? `${g.how.v.n}, ${g.how.v.z}${g.how.v.xy ? ` (${g.how.v.xy[0]}, ${g.how.v.xy[1]})` : ""}` : "a vendor"}`)); if (g.how.cost != null) { li.append(document.createTextNode(" ")); li.append(moneyEl(g.how.cost)); total += g.how.cost; } }
