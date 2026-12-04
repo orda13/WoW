@@ -264,13 +264,27 @@ local function commodity(itemID)
   end
   flush()
 end
+-- how many of an item fit in one stack (nil while the game hasn't loaded the item)
+local function maxStack(itemID)
+  local CI = rawget(_G, "C_Item")
+  local n = CI and call(CI.GetItemMaxStackSizeByID, itemID)
+  if not n and type(GetItemInfo) == "function" then
+    local r = { pcall(GetItemInfo, itemID) }
+    if r[1] then n = r[9] end -- GetItemInfo's 8th value, itemStackCount
+  end
+  return tonumber(n)
+end
 local function items(itemKey)
   if not AH or type(itemKey) ~= "table" then return end
+  -- a row's buyoutAmount is the price the row shows; for an item that can't stack (gear, recipes) its quantity is how
+  -- many identical listings the row groups ("445g 50s  3" = three at 445g 50s each), so it isn't divided
+  local stack = maxStack(itemKey.itemID)
   for i = 1, call(AH.GetNumItemSearchResults, itemKey) or 0 do
     local r = call(AH.GetItemSearchResultInfo, itemKey, i)
     if r and r.buyoutAmount and r.buyoutAmount > 0 then
-      note(itemKey.itemID, r.buyoutAmount / math.max(1, r.quantity or 1), r.quantity)
-      if r.itemLink then noteSuffix(r.itemLink, r.buyoutAmount / math.max(1, r.quantity or 1), r.quantity) end
+      local each = (stack and stack > 1) and r.buyoutAmount / math.max(1, r.quantity or 1) or r.buyoutAmount
+      note(itemKey.itemID, each, r.quantity)
+      if r.itemLink then noteSuffix(r.itemLink, each, r.quantity) end
     end
   end
   flush()
