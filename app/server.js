@@ -59,7 +59,9 @@ const PORT = config.port || 8787;
 const dataDir = config.dataDir ? path.resolve(APP, config.dataDir) : path.join(APP, "data");
 const store = new Store(path.join(dataDir, "store.json"), path.join(dataDir, "seed.json"));
 const ahHistory = require("./lib/ahhistory");
-ahHistory.init(dataDir, path.join(dataDir, "backups")); // auction price history, pooled like shared/ahprices (data/ahhistory.json)
+ahHistory.init(dataDir, path.join(dataDir, "backups"));
+const ahSold = require("./lib/ahsold");
+ahSold.init(dataDir); // what sold, estimated from Blizzard's hourly snapshots (data/ahsold.json) // auction price history, pooled like shared/ahprices (data/ahhistory.json)
 
 // ---------- daily backups (data/backups, last 14 days by default) ----------
 const backups = startBackups({ store, dir: path.join(dataDir, "backups"), keepDays: () => config.backupDays || 14, log, history: ahHistory });
@@ -327,6 +329,18 @@ const server = http.createServer(async (req, res) => {
     // export one character's data: /api/export?char=<id>&what=json|sessions|levels|characters|items|quests
     // the auction price history, for everyone signed in (pooled, like the prices themselves)
     if (p === "/api/ahhistory" && req.method === "GET") return send(res, 200, ahHistory.view());
+    // an item by name, id or Wowhead link (the hub's names, then Blizzard's item search with the hub's keys): the Market's search
+    if (p === "/api/item/find" && req.method === "GET") {
+      const q = String(url.searchParams.get("q") || "").slice(0, 200);
+      if (!q.trim()) return send(res, 400, { ok: false });
+      const cfg = bcfg && bcfg.clientId && bcfg.clientSecret ? bcfg : null;
+      const names = itemNamer();
+      if (!cfg) { const m = /item[=/](\d{1,9})/.exec(q) || /^\s*(\d{1,9})\s*$/.exec(q); const id = m ? m[1] : names.byName(q.trim().toLowerCase()); return send(res, 200, id ? { ok: true, id: Number(id), name: names(id) } : { ok: false }); }
+      const it = await blizzAh.findItem(cfg, q, names).catch(() => null);
+      return send(res, 200, it && it.id ? { ok: true, id: it.id, name: it.name } : { ok: false, why: it && it.why });
+    }
+    // what sold in the last 24 hours (estimated from Blizzard's snapshots, lib/ahsold.js); ?id= adds that item's days
+    if (p === "/api/ahsold" && req.method === "GET") return send(res, 200, ahSold.view(String(url.searchParams.get("id") || "")));
     if (p === "/api/export" && req.method === "GET") {
       const c = findCharOf(t, url.searchParams.get("char"));
       if (!c) return send(res, 404, { error: "unknown character" });

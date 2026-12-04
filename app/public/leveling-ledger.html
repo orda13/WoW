@@ -4361,11 +4361,17 @@ details.ab-lv[open] .ab-strip { display: none; }
     fetch("/api/ahhistory").then((r) => (r.ok ? r.json() : null)).then((d) => {
       AHH.loading = false;
       if (!d || !d.items) { if (!AHH.data) $("market").replaceChildren(el("p", "empty", "Couldn't load the price history.")); return; }
-      AHH.data = d; AHH.stats = new Map(); AHH.bySuffix = null;
+      AHH.data = d; AHH.stats = new Map(); AHH.bySuffix = null; AHH.soldDays = {};
       renderMarket();
+      loadAhSold();
       try { renderProfPlan(); } catch (e) { console.error(e); }
     }).catch(() => { AHH.loading = false; });
   }
+  // what sold in the last 24 hours, estimated by the hub from Blizzard's hourly snapshots (/api/ahsold, lib/ahsold.js)
+  function loadAhSold() {
+    fetch("/api/ahsold").then((r) => (r.ok ? r.json() : null)).then((d) => { if (d && d.last24) { AHH.sold = d; if (AHH.data) renderMarket(); } }).catch(() => {});
+  }
+  const soldOf = (key) => (AHH.sold && AHH.sold.hours ? AHH.sold.last24[String(key).split(":")[0]] || 0 : null);
   // new prices came in: fetch the history again shortly (the hub adds them to it as it imports)
   function ahHistoryChanged() { if (!AHH.data) return; clearTimeout(AHH.timer); AHH.timer = setTimeout(() => loadAhHistory(true), 4000); }
   // an item's numbers: newest price, usual (median of the 14 days before the newest), 30-day low and high, days seen
@@ -4961,11 +4967,31 @@ details.ab-lv[open] .ab-strip { display: none; }
     const ic = el("div", "mk-box"); ic.id = "mkChartBox"; ic.append(el("h3", null, "An item's prices"));
     const pick = el("div", "mk-pick"), inp = el("input"); inp.type = "search"; inp.placeholder = "Item name…"; inp.setAttribute("list", "mkItems"); inp.setAttribute("aria-label", "Item to chart");
     const dl = el("datalist"); dl.id = "mkItems";
-    const named = ids.filter((id) => AHH.data.items[id].length >= 2).map((id) => [keyName(id), id]).filter(([n]) => !/^Item \d+$/.test(n)).sort((a, b) => a[0].localeCompare(b[0]));
-    for (const [n] of named.slice(0, 4000)) { const o = el("option"); o.value = n; dl.append(o); }
+    inp.placeholder = "Item name, id or Wowhead link…";
+    const named = ids.map((id) => [keyName(id), id]).filter(([n]) => !/^Item \d+$/.test(n)).sort((a, b) => a[0].localeCompare(b[0]));
+    for (const [n] of named.slice(0, 5000)) { const o = el("option"); o.value = n; dl.append(o); }
     const byName = new Map(named.map(([n, id]) => [n.toLowerCase(), id]));
-    inp.onchange = () => { const id = byName.get(inp.value.trim().toLowerCase()); if (id) { AHH.pick = id; renderMarket(); } };
-    pick.append(inp, dl); ic.append(pick);
+    const findNote = el("span", "muted");
+    const show = (id) => { AHH.pick = id; renderMarket(); $("mkChartBox") && $("mkChartBox").scrollIntoView({ block: "nearest" }); };
+    // exact name, then an id or Wowhead link, then a name that starts or contains what's typed, then the hub's lookup
+    const findPick = async () => {
+      const q = inp.value.trim(), lower = q.toLowerCase(); if (!q) return;
+      let id = byName.get(lower);
+      const m = /item[=/](\d{1,9})/.exec(q) || /^(\d{1,9})$/.exec(q);
+      if (!id && m) id = m[1];
+      if (!id) { const hit = named.find(([n]) => n.toLowerCase().startsWith(lower)) || named.find(([n]) => n.toLowerCase().includes(lower)); if (hit) id = hit[1]; }
+      let name = id ? keyName(id) : "";
+      if (!id) {
+        findNote.textContent = " Looking it up…";
+        try { const r = await (await fetch("/api/item/find?q=" + encodeURIComponent(q))).json(); if (r && r.ok) { id = String(r.id); name = r.name || keyName(id); } } catch {}
+      }
+      if (id && AHH.data.items[id]) return show(id);
+      findNote.textContent = id ? ` No auction prices for ${name} yet: they come from scans in game and Blizzard's hourly snapshots.` : ` Couldn't find an item called "${q}".`;
+    };
+    inp.oninput = (ev) => { findNote.textContent = ""; if (!ev.inputType || ev.inputType === "insertReplacementText") { const id = byName.get(inp.value.trim().toLowerCase()); if (id) show(id); } };
+    inp.onkeydown = (ev) => { if (ev.key === "Enter") { ev.preventDefault(); findPick(); } };
+    const go = el("button", "ghost", "Show"); go.type = "button"; go.onclick = findPick;
+    pick.append(inp, dl, go, findNote); ic.append(pick);
     const pid = AHH.pick && AHH.data.items[AHH.pick] ? AHH.pick : (blRows[0] || snRows[0] || {}).id;
     if (pid) {
       const s = ahStats(pid);
@@ -4973,7 +4999,17 @@ details.ab-lv[open] .ab-strip { display: none; }
       const line = el("div", "rs"); line.append(itemLink(pid), document.createTextNode(" · now "), moneyEl(s.now));
       if (s.usual) line.append(document.createTextNode(" · usually "), moneyEl(s.usual), el("span", s.now <= s.usual ? "rep-up" : "rep-down", " " + pctText(s.now, s.usual)));
       line.append(document.createTextNode(" · 30 days "), moneyEl(s.lo30), document.createTextNode("–"), moneyEl(s.hi30), el("span", "muted", ` · seen on ${s.days} day${s.days === 1 ? "" : "s"}`));
-      ic.append(line); const tl = tsmLine(pid); if (tl) ic.append(tl); ic.append(priceChart(pid));
+      ic.append(line); const tl = tsmLine(pid); if (tl) ic.append(tl);
+      const sd = soldOf(pid);
+      if (sd != null) {
+        const plain = String(pid).split(":")[0], days = AHH.soldDays[plain];
+        const sp = el("p", "muted", `Sold in the last 24 hours: about ${sd.toLocaleString()}${AHH.sold.hours < 20 ? ` (from ${AHH.sold.hours} hourly snapshot${AHH.sold.hours === 1 ? "" : "s"} so far)` : ""}`);
+        sp.title = "Estimated from Blizzard's hourly snapshots: listings that disappeared while they still had hours to run were bought (a cancelled listing counts too), and stacks that shrank sold the difference";
+        if (days && days.length) { const d7 = days.filter((r) => r[0] > AHH.sold.today - 7); if (d7.length) sp.append(` · last 7 days: ${d7.map((r) => `${WD[dayWd(r[0])]} ${r[1]}`).join(", ")}`); }
+        else if (!days) fetch("/api/ahsold?id=" + encodeURIComponent(plain)).then((r) => r.json()).then((d) => { AHH.soldDays[plain] = d.days || []; if (d.days && d.days.length) renderMarket(); }).catch(() => {});
+        ic.append(sp);
+      }
+      ic.append(priceChart(pid));
       // a target price for this item: the add-on says when it's listed at or under it
       if (/^\d+$/.test(String(pid))) {
         const tr = el("div", "mk-pick"), ti = el("input"); ti.type = "text"; ti.placeholder = "Target, e.g. 1g 20s"; ti.setAttribute("aria-label", "Target price");
@@ -4986,8 +5022,20 @@ details.ab-lv[open] .ab-strip { display: none; }
       }
       if (s.days >= 14) { const w = weekdayIndex([pid]); const v = w.pct.map((x) => (x == null ? null : x)); const ok = v.filter((x) => x != null); if (ok.length >= 5) ic.append(el("p", "muted", `This item usually costs least on ${WDF[v.indexOf(Math.min(...ok))]}s and most on ${WDF[v.indexOf(Math.max(...ok))]}s.`)); }
     } else ic.append(el("p", "muted", "Pick an item to see its prices day by day."));
-    grid.append(bl, sn, floodBox(), targetsBox(), wk, ic);
+    grid.append(bl, sn, soldBox(), floodBox(), targetsBox(), wk, ic);
     box.replaceChildren(head, bar, grid);
+  }
+  // what sold most in the last 24 hours, by gold changing hands (estimated from Blizzard's hourly snapshots)
+  function soldBox() {
+    const b = el("div", "mk-box"); b.append(el("h3", null, "Selling most: the last 24 hours"));
+    const S0 = AHH.sold;
+    if (!S0 || !S0.hours) { b.append(el("p", "muted", "Needs two of Blizzard's hourly snapshots in a row: turn on Settings → Auction house from Blizzard (the hub's owner sets it up). Sales are estimated from listings that disappear early.")); return b; }
+    const rows = Object.entries(S0.last24).map(([id, n]) => { const s = ahStats(id); const p = s ? s.now : (ahPrice(id) || {}).p || 0; return { id, n, p, value: n * p, listed: s ? s.listed : null }; })
+      .filter((r) => r.p > 0).sort((a, b) => b.value - a.value).slice(0, 25);
+    b.append(el("p", "muted", `Estimated from ${S0.hours} hourly snapshot${S0.hours === 1 ? "" : "s"}: a listing gone while it still had hours to run counts as sold (a cancelled one does too), a stack that shrank sold the difference.`));
+    if (rows.length) b.append(marketTable(["Item", "Sold", "Price now", "Gold traded", "Listed"], rows, (r) => [itemLink(r.id), r.n.toLocaleString(), moneyEl(r.p), moneyEl(r.value), r.listed != null ? String(r.listed) : "–"]));
+    else b.append(el("p", "muted", "Nothing sold yet that the history has a price for."));
+    return b;
   }
   // At 300: what's worth crafting to sell. Each recipe's materials at the auction house's lowest price seen (a
   // reagent only vendors sell, like thread or vials, at the vendor's price), against what the item it makes sells

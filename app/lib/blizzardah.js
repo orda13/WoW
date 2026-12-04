@@ -12,7 +12,10 @@
 //   test(cfg, ruleset)  the rulesets, and the chosen ruleset's houses with their listing counts
 //   pull(...)           one snapshot of the house chosen in Settings (config.blizzard.ah = { on, ruleset, house })
 // Listings: regular ones have buyout for the whole stack, commodities unit_price; price each = unit_price, else buyout / quantity.
+const path = require("path");
 const { getToken } = require("./blizzard");
+const sold = require("./ahsold");
+const { itemInfo } = require("./export");
 
 const NS = (cfg) => (cfg.ah && cfg.ah.namespace) || "dynamic-forever-us";
 const base = (cfg) => cfg.apiBase || "https://us.api.blizzard.com";
@@ -184,7 +187,11 @@ async function pull(store, cfg, history, log) {
   // commodities: the snapshot's own link when it gives one, else the usual path; a 404 just means the house has none
   const link = r.json && r.json.commodities && typeof r.json.commodities.href === "string" ? r.json.commodities.href : main + "/commodities";
   const c = await get(cfg, link, { since: true, timeout: 120000 });
-  if (c.json) take(c); else if (c.status !== 304 && c.status !== 404) failed.push(`commodities: ${c.status || c.error}`);
+  if (c.json) { take(c); lastComm = Array.isArray(c.json.commodities) ? c.json.commodities : Array.isArray(c.json.auctions) ? c.json.auctions : []; }
+  else if (c.status !== 304 && c.status !== 404) failed.push(`commodities: ${c.status || c.error}`);
+  // what sold since the snapshot before (lib/ahsold.js): listings gone early, stacks that shrank
+  let est = null;
+  if (r.json) est = sold.observe(`${rs}/${ah.house}`, r.modified || Date.now(), [Array.isArray(r.json.auctions) ? r.json.auctions : [], lastComm]);
   if (!fresh && failed.length && r.status !== 304) return (status = { at: Date.now(), ok: false, message: `Blizzard answered ${failed.join(", ")}.` });
   if (!fresh) return (status = { ...status, at: Date.now(), ok: true, message: "No new snapshot since the last one (Blizzard updates about once an hour)." });
   const cur = store.get("shared/ahprices") || {}; const prices = { ...(cur.items || {}) };
@@ -197,9 +204,43 @@ async function pull(store, cfg, history, log) {
     prices[k] = { p: v.p, n: v.n, at, l: tiers, src: "blizzard" };
   }
   if (items) store.set("shared/ahprices", { items: prices, updatedAt: Date.now() });
-  status = { at: Date.now(), ok: true, snapshot: at, listings, items, message: listings ? `${listings} listings, ${items} items${failed.length ? ` (${failed.join(", ")})` : ""}` : "The auction house is empty right now." };
+  status = { at: Date.now(), ok: true, snapshot: at, listings, items, message: listings ? `${listings} listings, ${items} items${est ? `, about ${est.units} sold since the snapshot before` : ""}${failed.length ? ` (${failed.join(", ")})` : ""}` : "The auction house is empty right now." };
   if (log) log(`Auction house from Blizzard: ${status.message} (snapshot ${new Date(at).toISOString()})`);
+  // names for the items listed that the hub can't name yet, the most listed first, a few hundred a fetch
+  learnNames(store, cfg, [...all].filter(([k]) => !k.includes(":")).sort((a, b) => b[1].n - a[1].n).map(([k]) => k)).catch(() => {});
   return status;
+}
+let lastComm = [];
+
+// Item names (and qualities) from Blizzard's item API into the pooled shared/items, the same list the add-on fills,
+// so items only Blizzard's snapshots have seen can be found and named on the page. Items Blizzard doesn't know
+// (its Forever item data lacks some older ones) aren't asked about again until the hub restarts.
+const QUALITY = { POOR: 0, COMMON: 1, UNCOMMON: 2, RARE: 3, EPIC: 4, LEGENDARY: 5, ARTIFACT: 6, HEIRLOOM: 7 };
+const noName = new Set();
+let naming = false;
+async function learnNames(store, cfg, ids, max = 400) {
+  if (naming) return 0;
+  naming = true;
+  try {
+    const have = (store.get("shared/items") || {}).items || {}, page = itemInfo(path.join(__dirname, "..", "public"));
+    const want = ids.filter((id) => /^\d{1,9}$/.test(id) && !have[id] && !page.has(id) && !noName.has(id)).slice(0, max);
+    const found = {};
+    const queue = [...want];
+    const work = async () => {
+      for (let id; (id = queue.shift()); ) {
+        const r = await get(cfg, `/data/wow/item/${id}`, { ns: NS(cfg).replace(/^dynamic-/, "static-"), timeout: 20000 });
+        const n = r.json && nameOf(r.json.name);
+        if (n) found[id] = [n.slice(0, 80), QUALITY[r.json.quality && r.json.quality.type] ?? 1];
+        else if (r.status === 404) noName.add(id);
+      }
+    };
+    await Promise.all([work(), work(), work(), work()]);
+    if (Object.keys(found).length) {
+      const cur = (store.get("shared/items") || {}).items || {};
+      store.set("shared/items", { items: { ...cur, ...found }, updatedAt: Date.now() });
+    }
+    return Object.keys(found).length;
+  } finally { naming = false; }
 }
 
 let timer = null;
@@ -211,4 +252,4 @@ function schedule(store, getCfg, history, log) {
 }
 const getStatus = () => status;
 
-module.exports = { test, findItem, pull, schedule, getStatus, aggregate, unitPrice, RULESETS };
+module.exports = { test, findItem, learnNames, pull, schedule, getStatus, aggregate, unitPrice, RULESETS };
