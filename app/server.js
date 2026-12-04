@@ -8,7 +8,18 @@ const { syncBlizzard, resetToken } = require("./lib/blizzard");
 const { checkJournal } = require("./lib/journal");
 const { checkRequest, viaCloudflare } = require("./lib/access");
 const { publicView, applyUpdate, saveConfig, newAlts } = require("./lib/settings");
-const { exportData } = require("./lib/export");
+const { exportData, itemInfo } = require("./lib/export");
+// item names by id and by name: the game's (shared/items, shared/ahmeta), then the page's item and materials data
+function itemNamer() {
+  const game = (store.get("shared/items") || {}).items || {}, meta = (store.get("shared/ahmeta") || {}).items || {}, page = itemInfo(PUBLIC);
+  const name = (id) => (game[id] && game[id][0]) || (meta[id] && meta[id].n) || page.get(String(id)) || "";
+  let rev = null;
+  name.byName = (lower) => {
+    if (!rev) { rev = new Map(); for (const [id, n] of page) rev.set(String(n).toLowerCase(), id); for (const [id, v] of Object.entries(meta)) if (v && v.n) rev.set(v.n.toLowerCase(), id); for (const [id, v] of Object.entries(game)) if (v && v[0]) rev.set(String(v[0]).toLowerCase(), id); }
+    return rev.get(lower) || null;
+  };
+  return name;
+}
 const { importAddon } = require("./lib/addon-import");
 const { startBackups } = require("./lib/backups");
 const { startUpdater } = require("./lib/updater");
@@ -493,7 +504,12 @@ const server = http.createServer(async (req, res) => {
       const ns = typeof body.namespace === "string" && /^[a-z0-9-]{3,40}$/.test(body.namespace) ? body.namespace : null;
       const rs = Number(body.ruleset) > 0 && Number(body.ruleset) < 1000 ? Math.floor(Number(body.ruleset)) : null;
       const cfg = ns ? { ...bcfg, ah: { ...(bcfg.ah || {}), namespace: ns } } : bcfg;
-      try { return send(res, 200, await blizzAh.test(cfg, rs)); } catch (e) { return send(res, 200, { ok: false, message: e.message }); }
+      // the add-on's newest scan (the pooled prices it reported within 2 hours of its latest one), to match against each house
+      const all = (store.get("shared/ahprices") || {}).items || {}, mine = Object.entries(all).filter(([id, v]) => /^\d+$/.test(id) && v && v.src !== "blizzard" && v.p > 0);
+      const newest = Math.max(0, ...mine.map(([, v]) => v.at || 0));
+      const scan = newest ? { at: newest, prices: Object.fromEntries(mine.filter(([, v]) => v.at >= newest - 2 * 3600 * 1000).slice(0, 5000).map(([id, v]) => [id, v.p])) } : null;
+      const item = typeof body.item === "string" ? body.item.slice(0, 200) : null;
+      try { return send(res, 200, await blizzAh.test(cfg, rs, { item, scan, names: itemNamer() })); } catch (e) { return send(res, 200, { ok: false, message: e.message }); }
     }
     if (p === "/api/blizzard/ah" && req.method === "POST") {
       const b = await json(req), cur = (bcfg && bcfg.ah) || {};

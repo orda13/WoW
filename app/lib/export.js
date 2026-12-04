@@ -116,4 +116,4 @@ function exportData(store, cs, kind, name, publicDir) {
   return { body, type: kind === "json" ? "application/json; charset=utf-8" : "text/csv; charset=utf-8", filename: `leveling-ledger-${who}-${kind}-${day}.${kind === "json" ? "json" : "csv"}` };
 }
 
-module.exports = { exportData, KINDS };
+module.exports = { exportData, KINDS, itemInfo };

@@ -564,7 +564,9 @@ label.btnlike:hover { border-color: var(--muted); }
 .st-ah-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
 .st-ah-on { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .st-ah-on input { width: auto; margin: 0; }
-.st-ah-list { margin: 8px 0 0; padding-left: 18px; }
+.st-ah-list .st-ah-best { font-weight: 600; color: var(--text, inherit); }
+  #ahItem { flex: 1 1 22rem; min-width: 0; }
+  .st-ah-list { margin: 8px 0 0; padding-left: 18px; }
 .st-ah-list:empty { display: none; }
 .st-group .form-grid { margin-top: 8px; }
 .st-err { color: var(--bad, #b3261e); font-size: .82rem; }
@@ -1135,9 +1137,10 @@ details.ab-lv[open] .ab-strip { display: none; }
       </fieldset>
       <fieldset class="st-group owner-only" id="stAhGroup">
         <legend>Auction house from Blizzard</legend>
-        <p class="hint">Blizzard publishes a snapshot of every auction house about once an hour (it's where sites like Undermine Exchange get their prices). The hub can fetch it with your keys above, so prices stay fresh without a scan in game: each snapshot goes into the price history and the Market beside your scans. WoW Forever's auction houses sit under its rulesets (PvP, Normal, Roleplay, Roleplay PvP), and every house shows under every ruleset, so the test counts each house's listings: pick your ruleset and your faction's house (the one with listings).</p>
+        <p class="hint">Blizzard publishes a snapshot of every auction house about once an hour (it's where sites like Undermine Exchange get their prices). The hub can fetch it with your keys above, so prices stay fresh without a scan in game: each snapshot goes into the price history and the Market beside your scans. WoW Forever's auction houses sit under its rulesets (PvP, Normal, Roleplay, Roleplay PvP), and every house shows under every ruleset, so the test counts each house's listings and compares each house with your add-on's newest auction scan. To be sure which is yours, name an item you can see listed in game: the test shows its listings in every house, and yours is the one that matches.</p>
         <div class="st-ah-row">
           <button type="button" id="ahTest" class="ghost">Test auction house access</button>
+          <input id="ahItem" spellcheck="false" placeholder="Optional: an item you see listed in game (name, id or Wowhead link)" aria-label="Item to look for in every house">
           <span class="hint" id="ahTestNote"></span>
         </div>
         <div class="form-grid" id="ahPick" hidden>
@@ -3237,6 +3240,7 @@ details.ab-lv[open] .ab-strip { display: none; }
     const when = new Date(stt.at).toLocaleString(), snap = stt.snapshot ? ` · snapshot from ${new Date(stt.snapshot).toLocaleString()}` : "";
     n.textContent = `${BA.config.on ? "On" : "Off"} · last fetch ${when}: ${stt.ok ? stt.message : "failed: " + stt.message}${snap}`;
   }
+  const baMoney = (c) => { const g = Math.floor(c / 10000), s = Math.floor(c / 100) % 100, cp = c % 100; return [g && g + "g", s && s + "s", cp && cp + "c"].filter(Boolean).join(" ") || "0c"; };
   const baHouseLabel = (h) => `${h.name} (${h.id})${h.listings == null ? "" : h.listings ? ` · ${h.listings.toLocaleString()} listing${h.listings === 1 ? "" : "s"}` : " · empty"}`;
   function baRender() {
     const c = BA.config, T = BA.test, savedRs = c.ruleset || c.realm;
@@ -3249,6 +3253,7 @@ details.ab-lv[open] .ab-strip { display: none; }
     const hs = T && T.houses && T.houses.length ? T.houses : [{ id: c.house, name: c.houseName || "House " + c.house, listings: null }];
     $("ahHouse").replaceChildren(...hs.map((h) => { const o = el("option", null, baHouseLabel(h)); o.value = h.id; return o; }));
     if (c.house && hs.some((h) => h.id === c.house) && (!T || T.ruleset === savedRs)) $("ahHouse").value = c.house;
+    else if (T && T.best && hs.some((h) => h.id === T.best)) $("ahHouse").value = T.best;
     else {
       // your faction's house with the most listings, else the busiest
       const fac = myFaction(), byN = [...hs].sort((a, b) => (b.listings || 0) - (a.listings || 0));
@@ -3263,11 +3268,22 @@ details.ab-lv[open] .ab-strip { display: none; }
     const runTest = async (ruleset) => {
       $("ahTest").disabled = $("ahRuleset").disabled = true; $("ahTestNote").textContent = "Asking Blizzard… (it counts every house's listings, which can take a minute)"; $("ahFound").replaceChildren();
       try {
-        const r = await baPost("/api/blizzard/ah/test", ruleset ? { ruleset } : {});
+        const item = $("ahItem").value.trim();
+        const r = await baPost("/api/blizzard/ah/test", { ...(ruleset ? { ruleset } : {}), ...(item ? { item } : {}) });
         BA.test = r;
         $("ahTestNote").textContent = (r.ok ? "✓ " : "✗ ") + (r.message || "") + (r.namespace ? ` (${r.namespace})` : "");
-        $("ahFound").replaceChildren(...(r.houses || []).map((h) => el("li", null, baHouseLabel(h) + (h.commodities ? ", with commodities" : "") + (h.why ? ` (answered ${h.why})` : ""))),
-          ...(r.notes || []).map((t) => el("li", "muted", t)));
+        const itName = r.item && r.item.id ? r.item.name || "item " + r.item.id : "";
+        const head = [];
+        if (r.item && !r.item.id) head.push(el("li", "muted", `Couldn't find the item: ${r.item.why || "try its id or Wowhead link"}.`));
+        if (r.scan) head.push(el("li", "muted", `Compared with your add-on's auction scan from ${new Date(r.scan.at).toLocaleString()} (${r.scan.items.toLocaleString()} lowest prices); a house that shares many of them is yours.`));
+        else head.push(el("li", "muted", "No auction scan from the add-on yet to compare with: open the auction house in game and scan, or name an item above."));
+        if (r.best) head.push(el("li", null, `Best match: ${baHouseLabel(r.houses.find((h) => h.id === r.best))}. It's selected below.`));
+        $("ahFound").replaceChildren(...head, ...(r.houses || []).map((h) => {
+          const li = el("li", h.id === r.best ? "st-ah-best" : null, baHouseLabel(h) + (h.why ? ` (answered ${h.why})` : ""));
+          if (h.match) li.append(` · same lowest price on ${h.match.same.toLocaleString()} of ${h.match.of.toLocaleString()} scanned items`);
+          if (itName && h.item) li.append(el("br"), ` ${itName}: ${h.item.length ? h.item.map(([p, n]) => baMoney(p) + (n > 1 ? " ×" + n : "")).join(", ") + ` (${h.item.length} listed)` : "none listed"}`);
+          return li;
+        }), ...(r.notes || []).map((t) => el("li", "muted", t)));
         baRender();
       } catch { $("ahTestNote").textContent = "Couldn't reach the hub."; }
       $("ahTest").disabled = $("ahRuleset").disabled = false;

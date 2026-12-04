@@ -63,9 +63,24 @@ async function houses(cfg, ruleset) {
   return { status: r.status || r.error, list: entries(r.json, /auctions\/(\d+)/).map((x) => ({ id: x.id, name: x.name || "House " + x.id })) };
 }
 
+// An item to look for in every house: an id, a Wowhead link, or a name (the hub's own item names first, then Blizzard's item search)
+async function findItem(cfg, q, names) {
+  q = String(q || "").trim();
+  let m = /item[=/](\d{1,9})/.exec(q) || /^(\d{1,9})$/.exec(q);
+  if (m) return { id: Number(m[1]), name: (names && names(m[1])) || "" };
+  if (!q || q.length > 80) return null;
+  const want = q.toLowerCase();
+  if (names) { const id = names.byName(want); if (id) return { id: Number(id), name: names(id) || q }; }
+  const r = await get(cfg, `/data/wow/search/item?name.en_US=${encodeURIComponent(q)}&orderby=id&_pageSize=50`, { ns: NS(cfg).replace(/^dynamic-/, "static-") });
+  const hits = ((r.json && r.json.results) || []).map((x) => x.data || {}).filter((d) => nameOf(d.name).toLowerCase() === want);
+  return hits.length ? { id: Number(hits[0].id), name: nameOf(hits[0].name), others: hits.slice(1).map((d) => d.id) } : { id: 0, name: q, why: `no item called "${q}" (Blizzard's search answered ${r.status || r.error})` };
+}
+
 // What Blizzard offers: the rulesets, and for one of them (the saved one, else Normal) its houses, each with how many
-// listings it has right now and whether it has commodities. Nothing is stored.
-async function test(cfg, want) {
+// listings it has right now. To tell which house is yours, each house is also compared with the add-on's newest scan
+// (scan: { id: price } from shared/ahprices: how many of those lowest prices the house has too), and, given an item
+// (opts.item), lists that item's listings in every house, to hold up against what the game shows. Nothing is stored.
+async function test(cfg, want, opts = {}) {
   const out = { namespace: NS(cfg), rulesets: [], ruleset: null, houses: [], notes: [] };
   const rs = await rulesets(cfg);
   out.rulesets = rs.list;
@@ -74,6 +89,14 @@ async function test(cfg, want) {
   if (!rs.list.length) out.rulesets = ids.map((id) => ({ id, name: RULESETS[id] }));
   const r0 = Number(want) || Number(cfg.ah && (cfg.ah.ruleset || cfg.ah.realm)) || 0;
   out.ruleset = ids.includes(r0) ? r0 : ids.includes(2) ? 2 : ids[0];
+  let item = null;
+  if (opts.item) {
+    item = await findItem(cfg, opts.item, opts.names).catch(() => null);
+    if (item) out.item = { id: item.id, name: item.name, why: item.why };
+    if (item && item.others && item.others.length) out.notes.push(`Other items share that name (${item.others.join(", ")}); this looks for ${item.id}.`);
+  }
+  const scan = opts.scan && Object.keys(opts.scan.prices || {}).length ? opts.scan : null;
+  if (scan) out.scan = { at: scan.at, items: Object.keys(scan.prices).length };
   const hs = await houses(cfg, out.ruleset);
   if (!hs.list.length) {
     out.ok = false;
@@ -81,19 +104,33 @@ async function test(cfg, want) {
       : `Blizzard listed no auction houses for ruleset ${out.ruleset} in ${out.namespace} (it answered ${hs.status}).`;
     return out;
   }
-  // count each house's listings, three at a time (each snapshot can be a few megabytes)
+  // each house's listings, three at a time (each snapshot can be a few megabytes)
   const queue = [...hs.list];
   const work = async () => {
     for (let h; (h = queue.shift()); ) {
       const a = await get(cfg, `/data/wow/ruleset/${out.ruleset}/auctions/${h.id}`, { timeout: 120000 });
       const row = { ...h, listings: null, commodities: false };
-      if (a.json) { row.listings = Array.isArray(a.json.auctions) ? a.json.auctions.length : 0; row.commodities = !!(a.json.commodities && a.json.commodities.href); }
-      else row.why = String(a.status || a.error);
+      if (a.json) {
+        const list = Array.isArray(a.json.auctions) ? a.json.auctions : [];
+        row.listings = list.length; row.commodities = !!(a.json.commodities && a.json.commodities.href);
+        if (item && item.id) row.item = list.filter((x) => x.item && Number(x.item.id) === item.id).map((x) => [unitPrice(x), Math.max(1, Number(x.quantity) || 1)]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).slice(0, 30);
+        if (scan && list.length) {
+          const low = new Map();
+          for (const x of list) { const id = x.item && Number(x.item.id), p = unitPrice(x); if (id > 0 && p > 0 && !(low.get(id) <= p)) low.set(id, p); }
+          let same = 0, seen = 0;
+          for (const [id, p] of Object.entries(scan.prices)) { const b = low.get(Number(id)); if (b) { seen++; if (b === p) same++; } }
+          row.match = { same, of: Object.keys(scan.prices).length, seen };
+        }
+      } else row.why = String(a.status || a.error);
       out.houses.push(row);
     }
   };
   await Promise.all([work(), work(), work()]);
   out.houses.sort((a, b) => a.id - b.id);
+  if (scan) {
+    const best = [...out.houses].filter((h) => h.match && h.match.same).sort((a, b) => b.match.same - a.match.same);
+    if (best.length && best[0].match.same >= 5 && best[0].match.same >= 2 * ((best[1] && best[1].match.same) || 0)) out.best = best[0].id;
+  }
   out.ok = out.houses.some((h) => h.listings > 0);
   out.message = out.ok ? `Ruleset ${out.ruleset}: ${out.houses.filter((h) => h.listings > 0).length} of ${out.houses.length} auction houses have listings.`
     : `Ruleset ${out.ruleset}'s auction houses answered but none has listings right now.`;
@@ -174,4 +211,4 @@ function schedule(store, getCfg, history, log) {
 }
 const getStatus = () => status;
 
-module.exports = { test, pull, schedule, getStatus, aggregate, unitPrice, RULESETS };
+module.exports = { test, findItem, pull, schedule, getStatus, aggregate, unitPrice, RULESETS };
