@@ -16,7 +16,7 @@ let status = { at: 0, ok: null, message: "not run yet" };
 async function get(cfg, path, opts = {}) {
   const t = await getToken(cfg);
   const url = base(cfg) + path + (path.includes("?") ? "&" : "?") + "locale=en_US";
-  const headers = { Authorization: "Bearer " + t, "Battlenet-Namespace": NS(cfg) };
+  const headers = { Authorization: "Bearer " + t, "Battlenet-Namespace": opts.ns || NS(cfg) };
   if (opts.since && lastMod[url]) headers["If-Modified-Since"] = lastMod[url];
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), opts.timeout || 60000);
   try {
@@ -32,35 +32,82 @@ async function get(cfg, path, opts = {}) {
 }
 const idFromHref = (h) => { const m = /connected-realm\/(\d+)/.exec(h || ""); return m ? Number(m[1]) : null; };
 
+// Where the character's own realm lives: its profile links to the realm with the exact namespace and id
+// ("…/data/wow/realm/5001?namespace=dynamic-forever-us"), and the realm links to its connected realm.
+async function fromProfile(cfg) {
+  if (!cfg.character) return null;
+  const pr = await get(cfg, "/profile/wow/character/" + cfg.character, { ns: cfg.namespace || "profile-forever-us" });
+  const rk = pr.json && pr.json.realm;
+  const href = rk && rk.key && rk.key.href;
+  if (!href) return { note: `The character's profile didn't link to a realm (${pr.status || pr.error}).` };
+  const u = new URL(href), ns = u.searchParams.get("namespace");
+  const out = { namespace: ns, realmId: rk.id, realmName: (typeof rk.name === "string" ? rk.name : rk.name && rk.name.en_US) || rk.slug || "", href: u.pathname };
+  const r = await get(cfg, u.pathname, { ns });
+  const ch = r.json && r.json.connected_realm && r.json.connected_realm.href;
+  out.connectedId = idFromHref(ch);
+  if (!out.connectedId) out.note = `The realm didn't link to a connected realm (${r.status || r.error}).`;
+  return out;
+}
+// one connected realm: its realm names, and its auctions in either shape
+async function probeRealm(cfg, id, ns) {
+  const realm = { id, names: [], houses: null, style: null, auctions: null };
+  const cr = await get(cfg, `/data/wow/connected-realm/${id}`, { ns });
+  if (cr.json) realm.names = (cr.json.realms || []).map((r) => (typeof r.name === "string" ? r.name : r.name && r.name.en_US) || r.slug).filter(Boolean);
+  const hi = await get(cfg, `/data/wow/connected-realm/${id}/auctions/index`, { ns });
+  if (hi.json && Array.isArray(hi.json.auctions)) {
+    realm.style = "classic";
+    realm.houses = hi.json.auctions.map((h) => ({ id: h.id, name: (typeof h.name === "string" ? h.name : h.name && h.name.en_US) || "House " + h.id }));
+  } else {
+    const a = await get(cfg, `/data/wow/connected-realm/${id}/auctions`, { ns, timeout: 90000 });
+    if (a.json && Array.isArray(a.json.auctions)) { realm.style = "retail"; realm.auctions = a.json.auctions.length; }
+    else realm.why = `auctions answered ${hi.status || hi.error} and ${a.status || a.error}`;
+  }
+  return realm;
+}
+
 // What the namespace offers: each connected realm with its realm names, its auction houses (classic shape) or a count of
 // its auctions (retail shape), and whether region-wide commodities answer. Nothing is stored.
 async function test(cfg) {
   const out = { namespace: NS(cfg), realms: [], commodities: null, notes: [] };
-  const idx = await get(cfg, "/data/wow/connected-realm/index");
+  // first follow the character's own profile: it names the namespace and realm Blizzard really uses
+  const pf = await fromProfile(cfg).catch((e) => ({ note: e.message }));
+  if (pf && pf.namespace) {
+    out.namespace = pf.namespace;
+    out.notes.push(`Your character's realm: ${pf.realmName || pf.realmId} (realm ${pf.realmId}${pf.connectedId ? ", connected realm " + pf.connectedId : ""}) in ${pf.namespace}`);
+  }
+  if (pf && pf.note) out.notes.push(pf.note);
+  const ns = out.namespace;
+  const idx = await get(cfg, "/data/wow/connected-realm/index", { ns });
+  if (!idx.json && pf && pf.connectedId) {
+    // no index in this namespace, but the character's connected realm itself may answer
+    out.notes.push(`The connected realm list answered ${idx.status || idx.error}; trying your character's connected realm directly.`);
+    const realm = await probeRealm(cfg, pf.connectedId, ns);
+    realm.mine = true;
+    out.realms.push(realm);
+    if (!realm.style) out.notes.push(`Connected realm ${pf.connectedId}: ${realm.why}`);
+    const c = await get(cfg, "/data/wow/auctions/commodities", { ns, timeout: 90000 });
+    out.commodities = c.json && Array.isArray(c.json.auctions) ? c.json.auctions.length : null;
+    if (out.commodities == null) out.notes.push(`Region-wide commodities answered ${c.status || c.error}`);
+    out.ok = !!realm.style || out.commodities != null;
+    out.message = out.ok ? "Found auctions for your character's realm." : `Blizzard knows your realm in ${ns} but serves no auctions for it.`;
+    return out;
+  }
   if (!idx.json) {
     out.ok = false;
-    out.message = idx.status === 404 ? `Blizzard has no connected realms in ${NS(cfg)}: it may not serve WoW Forever auctions (yet).`
+    out.message = idx.status === 404 ? `Blizzard has no connected realms in ${ns}: it may not serve WoW Forever auctions (yet).`
       : idx.status === 401 || idx.status === 403 ? "Blizzard refused the keys (check them above)." : `Blizzard answered ${idx.status || idx.error}.`;
     return out;
   }
   const ids = (idx.json.connected_realms || []).map((x) => idFromHref(x.href)).filter(Boolean).slice(0, 30);
+  if (pf && pf.connectedId && !ids.includes(pf.connectedId)) ids.unshift(pf.connectedId);
   for (const id of ids) {
-    const realm = { id, names: [], houses: null, style: null, auctions: null };
-    const cr = await get(cfg, `/data/wow/connected-realm/${id}`);
-    if (cr.json) realm.names = (cr.json.realms || []).map((r) => (typeof r.name === "string" ? r.name : r.name && r.name.en_US) || r.slug).filter(Boolean);
-    const hi = await get(cfg, `/data/wow/connected-realm/${id}/auctions/index`);
-    if (hi.json && Array.isArray(hi.json.auctions)) {
-      realm.style = "classic";
-      realm.houses = hi.json.auctions.map((h) => ({ id: h.id, name: (typeof h.name === "string" ? h.name : h.name && h.name.en_US) || "House " + h.id }));
-    } else {
-      const a = await get(cfg, `/data/wow/connected-realm/${id}/auctions`, { timeout: 90000 });
-      if (a.json && Array.isArray(a.json.auctions)) { realm.style = "retail"; realm.auctions = a.json.auctions.length; }
-      else out.notes.push(`Realm ${id}: no auctions (${hi.status || hi.error}, ${a.status || a.error})`);
-    }
+    const realm = await probeRealm(cfg, id, ns);
+    if (pf && id === pf.connectedId) realm.mine = true;
+    if (!realm.style) out.notes.push(`Realm ${id}: no auctions (${realm.why})`);
     out.realms.push(realm);
   }
   if (out.realms.some((r) => r.style === "retail")) {
-    const c = await get(cfg, "/data/wow/auctions/commodities", { timeout: 90000 });
+    const c = await get(cfg, "/data/wow/auctions/commodities", { ns, timeout: 90000 });
     out.commodities = c.json && Array.isArray(c.json.auctions) ? c.json.auctions.length : null;
   }
   out.ok = out.realms.some((r) => r.style);
@@ -100,14 +147,12 @@ async function pull(store, cfg, history, log) {
   const paths = ah.house ? [`/data/wow/connected-realm/${ah.realm}/auctions/${ah.house}`]
     : [`/data/wow/connected-realm/${ah.realm}/auctions`, "/data/wow/auctions/commodities"];
   let listings = 0, items = 0, fresh = false, at = 0;
+  const failed = [];
   const all = new Map();
   for (const path of paths) {
     const r = await get(cfg, path, { since: true, timeout: 120000 });
     if (r.status === 304) continue;
-    if (!r.json) {
-      if (path.endsWith("/commodities")) continue; // the retail shape's commodities are optional
-      return (status = { at: Date.now(), ok: false, message: `Blizzard answered ${r.status || r.error} for the auction house.` });
-    }
+    if (!r.json) { failed.push(`${path.endsWith("/commodities") ? "commodities" : "auction house"}: ${r.status || r.error}`); continue; }
     fresh = true; at = Math.max(at, r.modified || Date.now());
     listings += (r.json.auctions || []).length;
     for (const [k, v] of aggregate(r.json.auctions)) {
@@ -116,6 +161,7 @@ async function pull(store, cfg, history, log) {
       else { e.p = Math.min(e.p, v.p); e.n += v.n; for (const [tp, tn] of v.tiers) e.tiers.set(tp, (e.tiers.get(tp) || 0) + tn); }
     }
   }
+  if (!fresh && failed.length === paths.length) return (status = { at: Date.now(), ok: false, message: `Blizzard answered ${failed.join(", ")}.` });
   if (!fresh) return (status = { ...status, at: Date.now(), ok: true, message: "No new snapshot since the last one (Blizzard updates about once an hour)." });
   const cur = store.get("shared/ahprices") || {}; const prices = { ...(cur.items || {}) };
   for (const [k, v] of all) {

@@ -3238,12 +3238,13 @@ details.ab-lv[open] .ab-strip { display: none; }
   function baRender() {
     const c = BA.config, R = BA.realms;
     const pick = $("ahPick"), save = $("ahSave"), pull = $("ahPull");
-    const have = (R && R.some((r) => r.style)) || c.realm;
+    const have = (R && R.some((r) => r.style || r.mine)) || c.realm;
     pick.hidden = save.hidden = !have; pull.hidden = !c.realm;
     if (!have) return;
-    const rs = R ? R.filter((r) => r.style) : [{ id: c.realm, names: [], style: c.house ? "classic" : "retail", houses: c.house ? [{ id: c.house, name: "House " + c.house }] : null }];
+    const rs = R ? R.filter((r) => r.style || r.mine) : [{ id: c.realm, names: [], style: c.house ? "classic" : "retail", houses: c.house ? [{ id: c.house, name: "House " + c.house }] : null }];
     $("ahRealm").replaceChildren(...rs.map((r) => { const o = el("option", null, `${r.names.length ? r.names.join(", ") : "Realm"} (${r.id})`); o.value = r.id; return o; }));
     if (c.realm && rs.some((r) => r.id === c.realm)) $("ahRealm").value = c.realm;
+    else { const mine = rs.find((r) => r.mine); if (mine) $("ahRealm").value = mine.id; }
     const fillHouses = () => {
       const r = rs.find((x) => String(x.id) === $("ahRealm").value) || rs[0];
       const hs = r && r.houses ? r.houses : null;
@@ -3261,16 +3262,16 @@ details.ab-lv[open] .ab-strip { display: none; }
       $("ahTest").disabled = true; $("ahTestNote").textContent = "Asking Blizzard… (this can take a minute)"; $("ahFound").replaceChildren();
       try {
         const r = await baPost("/api/blizzard/ah/test");
-        BA.realms = r.realms || [];
+        BA.realms = r.realms || []; BA.ns = r.namespace || null;
         $("ahTestNote").textContent = (r.ok ? "✓ " : "✗ ") + (r.message || "") + (r.namespace ? ` (${r.namespace})` : "");
-        $("ahFound").replaceChildren(...(r.realms || []).map((x) => el("li", null, `${x.names.length ? x.names.join(", ") : "Realm"} (${x.id}): ${x.style === "classic" ? "houses " + x.houses.map((h) => h.name).join(", ") : x.style === "retail" ? `${x.auctions} auctions` : "no auctions"}`)),
+        $("ahFound").replaceChildren(...(r.realms || []).map((x) => el("li", null, `${x.names.length ? x.names.join(", ") : "Realm"} (${x.id})${x.mine ? ", your character's" : ""}: ${x.style === "classic" ? "houses " + x.houses.map((h) => h.name).join(", ") : x.style === "retail" ? `${x.auctions} auctions` : "no auctions"}`)),
           ...(r.commodities != null ? [el("li", null, `Region-wide commodities: ${r.commodities} auctions`)] : []), ...(r.notes || []).map((t) => el("li", "muted", t)));
         baRender();
       } catch { $("ahTestNote").textContent = "Couldn't reach the hub."; }
       $("ahTest").disabled = false;
     };
     $("ahSave").onclick = async () => {
-      const r = await baPost("/api/blizzard/ah", { on: $("ahOn").checked, realm: $("ahRealm").value, house: $("ahHouse").value });
+      const r = await baPost("/api/blizzard/ah", { on: $("ahOn").checked, realm: $("ahRealm").value, house: $("ahHouse").value, namespace: BA.ns || BA.config.namespace || undefined });
       if (!r.ok) { toast(r.message || "Couldn't save."); return; }
       BA.config = r.config; baRender(); toast(r.config.on ? "Saved: the hub fetches the auction house every hour (the first fetch is running now)." : "Saved.");
       setTimeout(async () => { try { baStatus((await (await fetch("/api/blizzard/ah")).json()).status); } catch {} }, 8000);
