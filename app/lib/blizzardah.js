@@ -39,7 +39,18 @@ async function fromProfile(cfg) {
   const pr = await get(cfg, "/profile/wow/character/" + cfg.character, { ns: cfg.namespace || "profile-forever-us" });
   const rk = pr.json && pr.json.realm;
   const href = rk && rk.key && rk.key.href;
-  if (!href) return { note: `The character's profile didn't link to a realm (${pr.status || pr.error}).` };
+  if (!href) {
+    // no realm (WoW Forever has none): say what the profile does have, and every namespace its links name
+    const nss = new Set(), seen = (o, d = 0) => {
+      if (!o || typeof o !== "object" || d > 6) return;
+      for (const [k, v] of Object.entries(o)) {
+        if (k === "href" && typeof v === "string") { try { const n = new URL(v).searchParams.get("namespace"); if (n) nss.add(n); } catch {} }
+        else seen(v, d + 1);
+      }
+    };
+    seen(pr.json);
+    return { note: `The character's profile didn't link to a realm (${pr.status || pr.error}). Its fields: ${pr.json ? Object.keys(pr.json).join(", ") : "none"}. Namespaces its links name: ${[...nss].join(", ") || "none"}.`, namespaces: [...nss] };
+  }
   const u = new URL(href), ns = u.searchParams.get("namespace");
   const out = { namespace: ns, realmId: rk.id, realmName: (typeof rk.name === "string" ? rk.name : rk.name && rk.name.en_US) || rk.slug || "", href: u.pathname };
   const r = await get(cfg, u.pathname, { ns });
@@ -76,6 +87,24 @@ async function test(cfg) {
     out.notes.push(`Your character's realm: ${pf.realmName || pf.realmId} (realm ${pf.realmId}${pf.connectedId ? ", connected realm " + pf.connectedId : ""}) in ${pf.namespace}`);
   }
   if (pf && pf.note) out.notes.push(pf.note);
+  // nothing to follow: try the namespaces the profile's links name, then the likely ones, and say what each answers
+  // (only reported here; one that answers with WoW Forever's rulesets can then be set with blizzard.ah.namespace)
+  if (!(pf && pf.namespace)) {
+    const cands = [...new Set([...((pf && pf.namespaces) || []).filter((n) => /^dynamic-/.test(n)), ...((pf && pf.namespaces) || []).map((n) => n.replace(/^(profile|static)-/, "dynamic-")),
+      NS(cfg), "dynamic-forever-us", "dynamic-classic-us", "dynamic-classic1x-us", "dynamic-classicann-us", "dynamic-us"])].slice(0, 10);
+    out.tried = [];
+    for (const ns of cands) {
+      const idx = await get(cfg, "/data/wow/connected-realm/index", { ns });
+      const ids = idx.json ? (idx.json.connected_realms || []).map((x) => idFromHref(x.href)).filter(Boolean) : [];
+      const names = [];
+      for (const id of ids.slice(0, 4)) {
+        const cr = await get(cfg, `/data/wow/connected-realm/${id}`, { ns });
+        if (cr.json) names.push(...(cr.json.realms || []).map((r) => (typeof r.name === "string" ? r.name : r.name && r.name.en_US) || r.slug).filter(Boolean).map((n) => `${n} (${id})`));
+      }
+      out.tried.push({ ns, status: idx.status || idx.error, realms: ids.length, names });
+      out.notes.push(`${ns}: ${idx.json ? `${ids.length} connected realms${names.length ? ", e.g. " + names.slice(0, 5).join(", ") : ""}` : "answered " + (idx.status || idx.error)}`);
+    }
+  }
   const ns = out.namespace;
   const idx = await get(cfg, "/data/wow/connected-realm/index", { ns });
   if (!idx.json && pf && pf.connectedId) {

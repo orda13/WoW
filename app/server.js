@@ -489,7 +489,9 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/blizzard/ah" && req.method === "GET") return send(res, 200, { config: (bcfg && bcfg.ah) || {}, status: blizzAh.getStatus() });
     if (p === "/api/blizzard/ah/test" && req.method === "POST") {
       if (!bcfg || !bcfg.clientId || !bcfg.clientSecret) return send(res, 400, { ok: false, message: "Add your Blizzard keys first." });
-      try { return send(res, 200, await blizzAh.test(bcfg)); } catch (e) { return send(res, 200, { ok: false, message: e.message }); }
+      const body = await json(req).catch(() => ({})), ns = body && typeof body.namespace === "string" && /^[a-z0-9-]{3,40}$/.test(body.namespace) ? body.namespace : null;
+      const cfg = ns ? { ...bcfg, ah: { ...(bcfg.ah || {}), namespace: ns } } : bcfg;
+      try { return send(res, 200, await blizzAh.test(cfg)); } catch (e) { return send(res, 200, { ok: false, message: e.message }); }
     }
     if (p === "/api/blizzard/ah" && req.method === "POST") {
       const b = await json(req), cur = (bcfg && bcfg.ah) || {};

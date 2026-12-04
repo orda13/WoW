@@ -3258,18 +3258,25 @@ details.ab-lv[open] .ab-strip { display: none; }
   async function loadBlizzAh() {
     if (!$("ahTest") || document.body.classList.contains("is-person")) return;
     try { const r = await (await fetch("/api/blizzard/ah")).json(); BA.config = r.config || {}; baRender(); baStatus(r.status); } catch {}
-    $("ahTest").onclick = async () => {
+    const runTest = async (ns) => {
       $("ahTest").disabled = true; $("ahTestNote").textContent = "Asking Blizzard… (this can take a minute)"; $("ahFound").replaceChildren();
       try {
-        const r = await baPost("/api/blizzard/ah/test");
+        const r = await baPost("/api/blizzard/ah/test", ns ? { namespace: ns } : {});
         BA.realms = r.realms || []; BA.ns = r.namespace || null;
         $("ahTestNote").textContent = (r.ok ? "✓ " : "✗ ") + (r.message || "") + (r.namespace ? ` (${r.namespace})` : "");
         $("ahFound").replaceChildren(...(r.realms || []).map((x) => el("li", null, `${x.names.length ? x.names.join(", ") : "Realm"} (${x.id})${x.mine ? ", your character's" : ""}: ${x.style === "classic" ? "houses " + x.houses.map((h) => h.name).join(", ") : x.style === "retail" ? `${x.auctions} auctions` : "no auctions"}`)),
           ...(r.commodities != null ? [el("li", null, `Region-wide commodities: ${r.commodities} auctions`)] : []), ...(r.notes || []).map((t) => el("li", "muted", t)));
+        // namespaces that answered with realms: look at their names, and test the one with WoW Forever's rulesets
+        for (const t of r.tried || []) {
+          if (!t.realms || t.ns === r.namespace) continue;
+          const li = el("li"); const b = el("button", "ghost", `Test ${t.ns}`); b.type = "button"; b.onclick = () => runTest(t.ns);
+          li.append(b, document.createTextNode(` ${t.realms} connected realms${t.names.length ? ": " + t.names.slice(0, 6).join(", ") : ""}`)); $("ahFound").append(li);
+        }
         baRender();
       } catch { $("ahTestNote").textContent = "Couldn't reach the hub."; }
       $("ahTest").disabled = false;
     };
+    $("ahTest").onclick = () => runTest(null);
     $("ahSave").onclick = async () => {
       const r = await baPost("/api/blizzard/ah", { on: $("ahOn").checked, realm: $("ahRealm").value, house: $("ahHouse").value, namespace: BA.ns || BA.config.namespace || undefined });
       if (!r.ok) { toast(r.message || "Couldn't save."); return; }
