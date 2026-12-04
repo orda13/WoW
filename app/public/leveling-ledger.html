@@ -1135,13 +1135,13 @@ details.ab-lv[open] .ab-strip { display: none; }
       </fieldset>
       <fieldset class="st-group owner-only" id="stAhGroup">
         <legend>Auction house from Blizzard</legend>
-        <p class="hint">Blizzard publishes a snapshot of every auction house about once an hour (it's where sites like Undermine Exchange get their prices). The hub can fetch it with your keys above, so prices stay fresh without a scan in game: each snapshot goes into the price history and the Market beside your scans. Test first to see what Blizzard offers for WoW Forever.</p>
+        <p class="hint">Blizzard publishes a snapshot of every auction house about once an hour (it's where sites like Undermine Exchange get their prices). The hub can fetch it with your keys above, so prices stay fresh without a scan in game: each snapshot goes into the price history and the Market beside your scans. WoW Forever's auction houses sit under its rulesets (PvP, Normal, Roleplay, Roleplay PvP), and every house shows under every ruleset, so the test counts each house's listings: pick your ruleset and your faction's house (the one with listings).</p>
         <div class="st-ah-row">
           <button type="button" id="ahTest" class="ghost">Test auction house access</button>
           <span class="hint" id="ahTestNote"></span>
         </div>
         <div class="form-grid" id="ahPick" hidden>
-          <label class="field"><span class="label">Realm (ruleset)</span><select id="ahRealm"></select></label>
+          <label class="field"><span class="label">Ruleset</span><select id="ahRuleset"></select></label>
           <label class="field"><span class="label">Auction house</span><select id="ahHouse"></select></label>
           <label class="st-ah-on"><input type="checkbox" id="ahOn"> Fetch it every hour</label>
         </div>
@@ -3227,7 +3227,9 @@ details.ab-lv[open] .ab-strip { display: none; }
     stWatch(); loadUpdate(false); loadBlizzAh();
   }
   // ---------- the auction house from Blizzard's API (server: lib/blizzardah.js) ----------
-  const BA = { realms: null, config: {} };
+  // WoW Forever: rulesets (1 PvP, 2 Normal, 3 Roleplay, 15 Roleplay PvP), each listing auction houses by id
+  const BA = { test: null, config: {} };
+  const BA_RULESETS = { 1: "PvP", 2: "Normal", 3: "Roleplay", 15: "Roleplay PvP" };
   const baPost = (url, body) => fetch(url, { method: "POST", headers: { "X-Ledger": "1", "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined }).then((r) => r.json());
   function baStatus(stt) {
     const n = $("ahStatus"); if (!n) return;
@@ -3235,50 +3237,45 @@ details.ab-lv[open] .ab-strip { display: none; }
     const when = new Date(stt.at).toLocaleString(), snap = stt.snapshot ? ` · snapshot from ${new Date(stt.snapshot).toLocaleString()}` : "";
     n.textContent = `${BA.config.on ? "On" : "Off"} · last fetch ${when}: ${stt.ok ? stt.message : "failed: " + stt.message}${snap}`;
   }
+  const baHouseLabel = (h) => `${h.name} (${h.id})${h.listings == null ? "" : h.listings ? ` · ${h.listings.toLocaleString()} listing${h.listings === 1 ? "" : "s"}` : " · empty"}`;
   function baRender() {
-    const c = BA.config, R = BA.realms;
-    const pick = $("ahPick"), save = $("ahSave"), pull = $("ahPull");
-    const have = (R && R.some((r) => r.style || r.mine)) || c.realm;
-    pick.hidden = save.hidden = !have; pull.hidden = !c.realm;
+    const c = BA.config, T = BA.test, savedRs = c.ruleset || c.realm;
+    const have = (T && T.houses && T.houses.length) || (savedRs && c.house);
+    $("ahPick").hidden = $("ahSave").hidden = !have; $("ahPull").hidden = !(savedRs && c.house);
     if (!have) return;
-    const rs = R ? R.filter((r) => r.style || r.mine) : [{ id: c.realm, names: [], style: c.house ? "classic" : "retail", houses: c.house ? [{ id: c.house, name: "House " + c.house }] : null }];
-    $("ahRealm").replaceChildren(...rs.map((r) => { const o = el("option", null, `${r.names.length ? r.names.join(", ") : "Realm"} (${r.id})`); o.value = r.id; return o; }));
-    if (c.realm && rs.some((r) => r.id === c.realm)) $("ahRealm").value = c.realm;
-    else { const mine = rs.find((r) => r.mine); if (mine) $("ahRealm").value = mine.id; }
-    const fillHouses = () => {
-      const r = rs.find((x) => String(x.id) === $("ahRealm").value) || rs[0];
-      const hs = r && r.houses ? r.houses : null;
-      $("ahHouse").replaceChildren(...(hs ? hs.map((h) => { const o = el("option", null, h.name); o.value = h.id; return o; }) : [Object.assign(el("option", null, "The realm's one auction house"), { value: "" })]));
-      if (hs && c.house && hs.some((h) => h.id === c.house)) $("ahHouse").value = c.house;
-      else if (hs) { const mine = hs.find((h) => new RegExp(myFaction() || "^$", "i").test(h.name)); if (mine) $("ahHouse").value = mine.id; }
-    };
-    $("ahRealm").onchange = fillHouses; fillHouses();
+    const rs = T && T.rulesets && T.rulesets.length ? T.rulesets : [{ id: savedRs, name: BA_RULESETS[savedRs] || "Ruleset " + savedRs }];
+    $("ahRuleset").replaceChildren(...rs.map((r) => { const o = el("option", null, `${r.name} (${r.id})`); o.value = r.id; return o; }));
+    $("ahRuleset").value = String(T ? T.ruleset : savedRs);
+    const hs = T && T.houses && T.houses.length ? T.houses : [{ id: c.house, name: c.houseName || "House " + c.house, listings: null }];
+    $("ahHouse").replaceChildren(...hs.map((h) => { const o = el("option", null, baHouseLabel(h)); o.value = h.id; return o; }));
+    if (c.house && hs.some((h) => h.id === c.house) && (!T || T.ruleset === savedRs)) $("ahHouse").value = c.house;
+    else {
+      // your faction's house with the most listings, else the busiest
+      const fac = myFaction(), byN = [...hs].sort((a, b) => (b.listings || 0) - (a.listings || 0));
+      const mine = byN.find((h) => fac && new RegExp(fac, "i").test(h.name) && h.listings) || byN[0];
+      if (mine) $("ahHouse").value = mine.id;
+    }
     $("ahOn").checked = !!c.on;
   }
   async function loadBlizzAh() {
     if (!$("ahTest") || document.body.classList.contains("is-person")) return;
     try { const r = await (await fetch("/api/blizzard/ah")).json(); BA.config = r.config || {}; baRender(); baStatus(r.status); } catch {}
-    const runTest = async (ns) => {
-      $("ahTest").disabled = true; $("ahTestNote").textContent = "Asking Blizzard… (this can take a minute)"; $("ahFound").replaceChildren();
+    const runTest = async (ruleset) => {
+      $("ahTest").disabled = $("ahRuleset").disabled = true; $("ahTestNote").textContent = "Asking Blizzard… (it counts every house's listings, which can take a minute)"; $("ahFound").replaceChildren();
       try {
-        const r = await baPost("/api/blizzard/ah/test", ns ? { namespace: ns } : {});
-        BA.realms = r.realms || []; BA.ns = r.namespace || null;
+        const r = await baPost("/api/blizzard/ah/test", ruleset ? { ruleset } : {});
+        BA.test = r;
         $("ahTestNote").textContent = (r.ok ? "✓ " : "✗ ") + (r.message || "") + (r.namespace ? ` (${r.namespace})` : "");
-        $("ahFound").replaceChildren(...(r.realms || []).map((x) => el("li", null, `${x.names.length ? x.names.join(", ") : "Realm"} (${x.id})${x.mine ? ", your character's" : ""}: ${x.style === "classic" ? "houses " + x.houses.map((h) => h.name).join(", ") : x.style === "retail" ? `${x.auctions} auctions` : "no auctions"}`)),
-          ...(r.commodities != null ? [el("li", null, `Region-wide commodities: ${r.commodities} auctions`)] : []), ...(r.notes || []).map((t) => el("li", "muted", t)));
-        // namespaces that answered with realms: look at their names, and test the one with WoW Forever's rulesets
-        for (const t of r.tried || []) {
-          if (!t.realms || t.ns === r.namespace) continue;
-          const li = el("li"); const b = el("button", "ghost", `Test ${t.ns}`); b.type = "button"; b.onclick = () => runTest(t.ns);
-          li.append(b, document.createTextNode(` ${t.realms} connected realms${t.names.length ? ": " + t.names.slice(0, 6).join(", ") : ""}`)); $("ahFound").append(li);
-        }
+        $("ahFound").replaceChildren(...(r.houses || []).map((h) => el("li", null, baHouseLabel(h) + (h.commodities ? ", with commodities" : "") + (h.why ? ` (answered ${h.why})` : ""))),
+          ...(r.notes || []).map((t) => el("li", "muted", t)));
         baRender();
       } catch { $("ahTestNote").textContent = "Couldn't reach the hub."; }
-      $("ahTest").disabled = false;
+      $("ahTest").disabled = $("ahRuleset").disabled = false;
     };
-    $("ahTest").onclick = () => runTest(null);
+    $("ahTest").onclick = () => runTest(Number($("ahRuleset").value) || null);
+    $("ahRuleset").onchange = () => runTest(Number($("ahRuleset").value));
     $("ahSave").onclick = async () => {
-      const r = await baPost("/api/blizzard/ah", { on: $("ahOn").checked, realm: $("ahRealm").value, house: $("ahHouse").value, namespace: BA.ns || BA.config.namespace || undefined });
+      const r = await baPost("/api/blizzard/ah", { on: $("ahOn").checked, ruleset: Number($("ahRuleset").value), house: Number($("ahHouse").value), houseName: ((BA.test && BA.test.houses || []).find((h) => String(h.id) === $("ahHouse").value) || {}).name || BA.config.houseName || "" });
       if (!r.ok) { toast(r.message || "Couldn't save."); return; }
       BA.config = r.config; baRender(); toast(r.config.on ? "Saved: the hub fetches the auction house every hour (the first fetch is running now)." : "Saved.");
       setTimeout(async () => { try { baStatus((await (await fetch("/api/blizzard/ah")).json()).status); } catch {} }, 8000);

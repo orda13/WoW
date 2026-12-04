@@ -489,24 +489,29 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/blizzard/ah" && req.method === "GET") return send(res, 200, { config: (bcfg && bcfg.ah) || {}, status: blizzAh.getStatus() });
     if (p === "/api/blizzard/ah/test" && req.method === "POST") {
       if (!bcfg || !bcfg.clientId || !bcfg.clientSecret) return send(res, 400, { ok: false, message: "Add your Blizzard keys first." });
-      const body = await json(req).catch(() => ({})), ns = body && typeof body.namespace === "string" && /^[a-z0-9-]{3,40}$/.test(body.namespace) ? body.namespace : null;
+      const body = await json(req).catch(() => ({})) || {};
+      const ns = typeof body.namespace === "string" && /^[a-z0-9-]{3,40}$/.test(body.namespace) ? body.namespace : null;
+      const rs = Number(body.ruleset) > 0 && Number(body.ruleset) < 1000 ? Math.floor(Number(body.ruleset)) : null;
       const cfg = ns ? { ...bcfg, ah: { ...(bcfg.ah || {}), namespace: ns } } : bcfg;
-      try { return send(res, 200, await blizzAh.test(cfg)); } catch (e) { return send(res, 200, { ok: false, message: e.message }); }
+      try { return send(res, 200, await blizzAh.test(cfg, rs)); } catch (e) { return send(res, 200, { ok: false, message: e.message }); }
     }
     if (p === "/api/blizzard/ah" && req.method === "POST") {
       const b = await json(req), cur = (bcfg && bcfg.ah) || {};
-      const next = { ...cur, on: !!b.on, realm: Number(b.realm) > 0 ? Math.floor(Number(b.realm)) : null, house: Number(b.house) > 0 ? Math.floor(Number(b.house)) : null };
+      const num = (v) => (Number(v) > 0 && Number(v) < 100000 ? Math.floor(Number(v)) : null);
+      const next = { on: !!b.on, ruleset: num(b.ruleset != null ? b.ruleset : b.realm), house: num(b.house) };
+      if (typeof b.houseName === "string") next.houseName = b.houseName.replace(/[^\w ()'-]/g, "").slice(0, 60);
       if (typeof b.namespace === "string" && /^[a-z0-9-]{3,40}$/.test(b.namespace)) next.namespace = b.namespace;
-      if (next.on && !next.realm) return send(res, 400, { ok: false, message: "Pick a realm first." });
+      else if (cur.namespace && cur.namespace !== "dynamic-forever-us" && /forever/.test(cur.namespace)) next.namespace = cur.namespace;
+      if (next.on && !(next.ruleset && next.house)) return send(res, 400, { ok: false, message: "Pick a ruleset and auction house first." });
       const draft = JSON.parse(JSON.stringify(config)); draft.blizzard = { ...(draft.blizzard || {}), ah: next };
       try { saveConfig(CONFIG_FILE, draft); } catch (e) { return send(res, 500, { ok: false, message: "Couldn't save config.json: " + e.message }); }
       bcfg.ah = next;
-      log(`Auction house from Blizzard: ${next.on ? `on (realm ${next.realm}${next.house ? ", house " + next.house : ""})` : "off"}`);
+      log(`Auction house from Blizzard: ${next.on ? `on (ruleset ${next.ruleset}, house ${next.house})` : "off"}`);
       if (next.on) blizzAh.pull(store, bcfg, ahHistory, log).catch(() => {});
       return send(res, 200, { ok: true, config: next });
     }
     if (p === "/api/blizzard/ah/pull" && req.method === "POST") {
-      if (!bcfg || !(bcfg.ah && bcfg.ah.realm)) return send(res, 400, { ok: false, message: "Pick a realm first." });
+      if (!bcfg || !(bcfg.ah && (bcfg.ah.ruleset || bcfg.ah.realm) && bcfg.ah.house)) return send(res, 400, { ok: false, message: "Pick a ruleset and auction house first." });
       return send(res, 200, await blizzAh.pull(store, bcfg, ahHistory, log).catch((e) => ({ ok: false, message: e.message })));
     }
     if (p === "/api/journal/check" && req.method === "POST") { checkJournal(store, bcfg, log); return send(res, 200, { ok: true }); }
