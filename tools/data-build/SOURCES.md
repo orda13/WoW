@@ -37,3 +37,10 @@ Facts only from every source (IDs, levels, coordinates, names, which boss drops 
 - Source: the "Leveling Steps" table on Wowhead's WoW Forever profession guides, copied from the page with its links by the owner. Only facts are kept: skill ranges, recipes (spell ids), crafts, materials, and where a recipe comes from (Known, Trainer, Vendor with its pattern and NPC). The paste stays outside the repository; Wowhead's guide text isn't copied, and the page credits Wowhead.
 - Refresh: paste the table again into a file and rerun the script for that profession. Tailoring: 2026-12-02. Alchemy, Blacksmithing, Enchanting, Engineering, Leatherworking, Cooking, First Aid: 2026-12-03 (Cooking's and First Aid's pages pasted whole: the materials list, the vendor recipes or the book and manuals, the quest, and the steps).
 - Notes on steps (tools to keep, special trainers, Enchanting's disenchant step) are our own short wording in the script's `NOTES`, not the guide's text.
+
+## Dungeon quests (a dungeon quest guide, pasted)
+
+- `app/public/dungeon-quests-forever.json`, from `curate_dungeon_quests.py <pasted file>`.
+- Source: a WoW Forever dungeon quest guide's per-dungeon tables (Quest, Level, Side, Effort, Share?, Starts), copied by the owner with their tabs. Only facts are kept: which quests go with each dungeon and wing, levels, where they start, what opens them (the first quest of the chain), drops, objects and escorts, the level ranges and the keys a group needs. Quests are matched to our quest data by title and quest giver. The paste stays outside the repository and the guide's notes aren't copied; tips and what each key opens are our own wording (`TIPS`, `KEYS`).
+- The copy loses the icon columns (faction, effort, the share check), so faction comes from our quest data or the guide's Horde/Alliance sections, and Lower Blackrock Spire's heading went missing (the script starts it at The Pack Mistress).
+- Refresh: paste the tables again into a file and rerun the script. 2026-12-05.

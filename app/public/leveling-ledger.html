@@ -561,6 +561,18 @@ label.btnlike:hover { border-color: var(--muted); }
 .st-form { display: flex; flex-direction: column; gap: 16px; }
 .st-group { border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px 14px; margin: 0; min-width: 0; }
 .st-group legend { padding: 0 6px; font-weight: 600; }
+.dq { margin: 0 0 12px; }
+.dq > summary { font-weight: 600; cursor: pointer; }
+.dq-lv { margin: 6px 0; }
+.dq-step.now { font-weight: 700; color: var(--class, inherit); }
+.dq-key { display: inline-block; margin-left: 6px; }
+.dq-sec { margin: 10px 0 4px; }
+.dq-sec h4 { margin: 8px 0 4px; font-size: .95em; }
+.dq-row { margin-bottom: 6px; }
+.dq-info { font-size: .88em; margin: -2px 0 0 2.2em; }
+.dq-tip, .dq-chain { margin-top: 2px; }
+.dq-info .num { font-size: inherit; }
+.dq-src { font-size: .82em; margin-top: 8px; }
 .st-ah-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
 .st-ah-on { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .st-ah-on input { width: auto; margin: 0; }
@@ -2295,7 +2307,7 @@ details.ab-lv[open] .ab-strip { display: none; }
     const by = { ...((S.plan && S.plan.byChar) || {}) }, mine = { ...(byMe(by) || {}) };
     if (mine[q.i]) delete mine[q.i]; else mine[q.i] = q.t;
     by[who] = mine; S.plan = { byChar: by, updatedAt: Date.now() };
-    renderQuests(); renderQuestLog();
+    renderQuests(); renderQuestLog(); if (DG.data) renderDungeons();
     write(() => db.doc("shared/questplan").set(S.plan));
   }
   function questRow(q, hidden, part) {
@@ -3581,7 +3593,8 @@ details.ab-lv[open] .ab-strip { display: none; }
       }
     }
     QD.data = d; QD.items = items.items; QD.itemSrc = new Map(); QD.zoneOf = new Map();
-    for (const z of d.zones) for (const q of z.q) QD.zoneOf.set(q.i, z);
+    QD.byId = new Map();
+    for (const z of d.zones) for (const q of z.q) { QD.zoneOf.set(q.i, z); QD.byId.set(q.i, q); }
     setTimeout(renderQuestLog, 0);
     for (const z of d.zones) for (const q of z.q) {
       QD.titles.set(q.i, q.t);
@@ -5865,7 +5878,8 @@ details.ab-lv[open] .ab-strip { display: none; }
     // plus hand-entered dungeons the other sources don't have yet (dungeons-curated-forever.json)
     // and MSPaintWoW's guides (dungeon-guides-forever.json): pull order, boss difficulty, drop chances, best-in-slot marks, quest rewards
     const opt = (f) => fetch(f).then((r) => r.ok ? r.json() : null).catch(() => null);
-    Promise.all([fetch("dungeons-forever.json").then((r) => r.json()), opt("dungeons-curated-forever.json"), opt("dungeon-guides-forever.json"), opt("dungeons-atlasloot-forever.json"), opt("dungeons-att-forever.json")]).then(([d, cur, g, al, att]) => {
+    Promise.all([fetch("dungeons-forever.json").then((r) => r.json()), opt("dungeons-curated-forever.json"), opt("dungeon-guides-forever.json"), opt("dungeons-atlasloot-forever.json"), opt("dungeons-att-forever.json"), opt("dungeon-quests-forever.json")]).then(([d, cur, g, al, att, dq]) => {
+      DG.dq = (dq && dq.groups) || [];
       // the Wowhead pastes, then AtlasLoot's Forever loot for what's still missing (same format)
       for (const c of [cur, al, att].filter(Boolean)) {
         const bn = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -6120,13 +6134,139 @@ details.ab-lv[open] .ab-strip { display: none; }
         body.append(qd);
       }
     }
+    const gather = dqBlock(d); if (gather) body.prepend(gather);
     body.append(dgMapBlock(d));
     if (qi.qs.length) {
-      const qd = el("details"); qd.append(el("summary", null, `Quests (${qi.qs.length})`));
+      const qd = el("details"); qd.append(el("summary", null, `All quests filed under this dungeon (${qi.qs.length})`));
       const w = el("div", "qblocks"); for (const { q } of qi.qs) w.append(questRow(q, false)); qd.append(w); body.append(qd);
     }
     blk.append(body);
     return blk;
+  }
+  // ---------- quests to gather before a dungeon (dungeon-quests-forever.json, tools/data-build/curate_dungeon_quests.py:
+  // facts from a pasted dungeon quest guide: each quest's dungeon, level, start, what opens it, drops and escorts) ----------
+  const DQ_SHARE = { drop: "starts from a drop in the dungeon", loot: "starts from an item you loot inside", item: "starts from an object in the dungeon", esc: "escort: the whole party completes it together" };
+  // where a quest starts: its quest giver in our quest data (with coordinates), else the guide's place
+  function dqStart(q, e) {
+    const s = q && (q.qs || []).find((x) => x[0] === "npc" || x[0] === "item" || x[0] === "object");
+    const w = el("span", "dq-start");
+    if (s && s[0] === "npc") { w.append(whA("npc", s[1], s[2], "who")); if (s[3]) w.append(` · ${s[3]}`); if (s[4] != null) w.append(el("span", "muted num", ` ${s[4]}, ${s[5]}`)); return w; }
+    if (s && s[0] === "item") { w.append("from ", whA("item", s[1], s[2], "who")); return w; }
+    if (e && e.at) { w.append(e.at); if (e.way) w.append(el("span", "muted num", ` ${e.way[0]}, ${e.way[1]}`)); return w; }
+    return null;
+  }
+  // a guide entry for this character: the quest it means (the first of its ids that fits, not done first), or skip
+  function dqResolve(e) {
+    const qs = (e.ids || []).map((i) => QD.byId && QD.byId.get(i)).filter(Boolean);
+    const fit = qs.filter(questFits);
+    if (qs.length && !fit.length) return null;
+    if (!qs.length) {
+      const fac = myFaction(); if (e.side && fac && e.side !== fac[0]) return null;
+      const cls = ((S.char && S.char.cls) || "").split(/[ (]/)[0]; if (e.cls && cls && e.cls !== cls) return null;
+    }
+    return { q: fit.find((q) => !isDone(q)) || fit[0] || null };
+  }
+  function dqStatus(e, q) {
+    const lv = (S.char && S.char.level) || 0;
+    if (q && isDone(q)) return "done";
+    if (e.inside || ["drop", "loot", "item"].includes(e.share) || (Array.isArray(e.share) && e.share.includes("drop"))) return "inside";
+    const missing = q ? (q.p || []).filter((p) => !QD.done.has(p) && !QD.marks.done[p]) : [];
+    const first = e.pre && e.pre.first && e.pre.first[1] ? QD.byId.get(e.pre.first[1]) : null;
+    if (missing.length || (first && !isDone(first) && first !== q)) return "chain";
+    if (lv && (q ? q.rl || e.lv : e.lv) > lv) return "low";
+    return "ready";
+  }
+  function dqBlock(d) {
+    const groups = (DG.dq || []).filter((g) => g.key === d.key);
+    if (!groups.length || !QD.byId) return null;
+    const lv = (S.char && S.char.level) || 0;
+    const box = el("details", "dq"); box.dataset.dq = d.key;
+    const rows = [];
+    for (const g of groups) for (const e of g.quests) {
+      const r = dqResolve(e); if (!r) continue;
+      if (r.q && rows.some((x) => x.q === r.q)) continue;
+      rows.push({ g, e, q: r.q, st: dqStatus(e, r.q) });
+    }
+    const n = (k) => rows.filter((r) => r.st === k).length;
+    const sum = el("summary", null, `Quests to gather (${rows.length} for you${n("done") ? `, ${n("done")} done` : ""}${n("ready") ? `, ${n("ready")} ready to pick up` : ""})`);
+    box.append(sum);
+    DG.dqOpen = DG.dqOpen || new Map();
+    if (DG.dqOpen.has(d.key)) box.open = DG.dqOpen.get(d.key);
+    else if (lv && groups.some((g) => g.lv && lv >= g.lv.hard - 3 && lv <= (g.lv.easy || g.lv.at + 5))) box.open = true;
+    box.addEventListener("toggle", () => DG.dqOpen.set(d.key, box.open));
+    // how the dungeon fits your level, by wing, and the keys a group needs
+    for (const g of groups) {
+      if (!g.lv && !g.keys) continue;
+      const line = el("p", "dq-lv");
+      if (g.wing) line.append(el("b", null, g.wing + ": "));
+      if (g.lv) {
+        const L = g.lv, steps = [["hard", "Hard"], ["medium", "Medium"], ["at", "At level"], ["easy", "Easy"]].filter(([k]) => L[k]);
+        steps.forEach(([k, t], i) => { const sp = el("span", "dq-step", `${t} ${L[k]}`); const next = steps[i + 1]; if (lv && lv >= L[k] && (!next || lv < L[next[0]])) sp.classList.add("now"); line.append(i ? " · " : "", sp); });
+        if (lv && lv < L.hard) line.append(el("span", "muted", ` · you're ${lv}: not yet`));
+      }
+      for (const k of g.keys || []) { const kk = el("span", "dq-key"); kk.append(" 🔑 ", whA("search", k.item, k.item), `: ${k.why}${k.lp ? ` (or Lockpicking ${k.lp})` : ""}`); line.append(kk); }
+      box.append(line);
+    }
+    const section = (title, list, note) => {
+      if (!list.length) return;
+      const w = el("div", "dq-sec"); w.append(el("h4", null, `${title} (${list.length})`)); if (note) w.append(el("p", "muted", note));
+      for (const r of list) w.append(dqRow(r));
+      box.append(w);
+    };
+    const zoneOf = (r) => { const s = r.q && (r.q.qs || []).find((x) => x[0] === "npc"); return (s && s[3]) || (r.e.at || "").split(/,| - /)[0]; };
+    const ready = rows.filter((r) => r.st === "ready").sort((a, b) => zoneOf(a).localeCompare(zoneOf(b)) || a.e.lv - b.e.lv);
+    if (ready.length && S.canWrite && db) {
+      const todo = ready.filter((r) => r.q && !myPlan()[r.q.i]);
+      const b = el("button", "ghost", todo.length ? `Plan all ${todo.length} to pick up` : "All planned"); b.type = "button"; b.disabled = !todo.length;
+      b.title = "Planned quests show in game: Questie pins each quest giver (after a /reload)";
+      b.onclick = () => planMany(todo.map((r) => r.q));
+      box.append(b);
+    }
+    section("Pick up before you go", ready, ready.length > 1 ? "Grouped by where they start." : null);
+    section("Open a quest chain first", rows.filter((r) => r.st === "chain"), "Do the earlier quests first; planning the first one pins it in game.");
+    section("Picked up inside", rows.filter((r) => r.st === "inside"));
+    section("Not yet: your level is too low", rows.filter((r) => r.st === "low"));
+    const done = rows.filter((r) => r.st === "done");
+    if (done.length) { const dd = el("details", "dq-sec"); dd.append(el("summary", null, `Done (${done.length})`)); for (const r of done) dd.append(dqRow(r)); box.append(dd); }
+    box.append(el("p", "muted dq-src", "From a WoW Forever dungeon quest guide: where each quest starts, what opens it, drops and escorts. Your faction's and class's quests only."));
+    return box;
+  }
+  function dqRow({ g, e, q, st }) {
+    const w = el("div", "dq-row");
+    if (q) w.append(questRow(q, false));
+    else { const r = el("div", "qrow"); const t = el("span", "qt"); t.append(el("span", "qlv num", String(e.lv)), whA("search", e.n, e.n)); r.append(t); w.append(r); }
+    const info = el("div", "dq-info muted");
+    // the quest row already names its quest giver; otherwise say where it starts (inside, an object, a drop)
+    const hasGiver = q && (q.qs || []).some((x) => x[0] === "npc" || x[0] === "item");
+    const where = hasGiver ? null : dqStart(q, e); if (where) info.append(el("span", "label", st === "inside" ? "Inside" : "Starts"), " ", where);
+    const tags = [];
+    if (g.wing) tags.push(g.wing);
+    for (const k of [].concat(e.share || [])) if (DQ_SHARE[k]) tags.push(DQ_SHARE[k]);
+    if (e.rep) tags.push("repeatable");
+    if (e.leads && e.leads[0]) tags.push("leads to " + e.leads[0]);
+    if (tags.length) info.append(el("span", "dq-tags", " · " + tags.join(" · ")));
+    if (e.tip) info.append(el("div", "dq-tip", "Tip: " + e.tip));
+    if (st === "chain" && e.pre && e.pre.first) {
+      const fq = e.pre.first[1] ? QD.byId.get(e.pre.first[1]) : null;
+      const c = el("div", "dq-chain");
+      c.append(el("span", "label", "First"), " ", fq ? whA("quest", fq.i, fq.t) : whA("search", e.pre.first[0], e.pre.first[0]));
+      if (e.pre.n) c.append(el("span", "muted", ` (${e.pre.n} quests in all)`));
+      const fs = fq && dqStart(fq); if (fs) c.append(" · ", fs);
+      if (fq && !isDone(fq) && S.canWrite && db) { const pb = el("button", "ghost", myPlan()[fq.i] ? "Unplan" : "Plan it"); pb.type = "button"; pb.onclick = () => togglePlan(fq); c.append(" ", pb); }
+      info.append(c);
+    }
+    if (info.childNodes.length) w.append(info);
+    return w;
+  }
+  // several quests into your plan at once (one write)
+  function planMany(qs) {
+    const who = planWho(); if (!who || !db || !qs.length) return;
+    const by = { ...((S.plan && S.plan.byChar) || {}) }, mine = { ...(byMe(by) || {}) };
+    for (const q of qs) mine[q.i] = q.t;
+    by[who] = mine; S.plan = { byChar: by, updatedAt: Date.now() };
+    renderQuests(); renderQuestLog(); renderDungeons();
+    write(() => db.doc("shared/questplan").set(S.plan));
+    toast(`Planned ${qs.length} quest${qs.length === 1 ? "" : "s"}: Questie pins them in game after a /reload.`);
   }
   // ---------- dungeon maps, your route, tank notes ----------
   // Maps: Wowhead's floor images. Creatures: QuestieDB (no positions inside instances, so the route is yours to
