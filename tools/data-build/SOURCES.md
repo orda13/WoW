@@ -45,3 +45,10 @@ Facts only from every source (IDs, levels, coordinates, names, which boss drops 
 - The copy loses the icon columns (faction, effort, the share check), so faction comes from our quest data or the guide's Horde/Alliance sections, and Lower Blackrock Spire's heading went missing (the script starts it at The Pack Mistress).
 - The guide gives no level ranges for Zul'Farrak and Maraudon; `ESTIMATED` in the script sets them from their bosses' levels (ZF 45-48, Maraudon 47-51), marked `est` and shown on the page as estimated. Drop an entry once a paste carries real ranges.
 - Refresh: paste the tables again into a file and rerun the script. 2026-12-05.
+
+## Legacy Points (WoW Forever's Legacy system)
+
+- `app/public/legacy-forever.json`, from `curate_legacy.py` (the facts are typed into the script; nothing is fetched).
+- Sources: classicwowforever.com/legacy (client 1.60.1.70862) and foreverchanges.pro/legacy-perks (1.60.1.71309), checked 2026-12-05. Wowhead's Legacy guide wouldn't load for us. Only facts are kept: challenge requirements, perk ranks and numbers, gates, the cap and the rewards' item ids; every description is our own wording.
+- Neither source gives grid positions, so the layout is ours (columns by gate, a perk that needs another to its right), and the icons are our pick of Blizzard icon names. Final bosses for the Spelunker dungeons the sources don't name are left blank.
+- Refresh: when a patch changes perks or challenges, edit the tables in the script and rerun it.

@@ -654,6 +654,24 @@ a.whi:hover { color: var(--brass); text-decoration: none; }
 .ttip .req { color: #ff4040; margin-top: 4px; }
 .ttip .hint2 { color: #3fd23f; margin-top: 4px; }
 @media (max-width: 900px) { .tal-trees { grid-template-columns: minmax(0, 1fr); } }
+.lg-trees .ctree { background: radial-gradient(ellipse at top, #2a2340, #0d0b14); }
+.lg-trees .ctree header .tic { width: 22px; height: 22px; border-radius: 4px; vertical-align: middle; margin-right: 6px; }
+.lg-cols { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; font-size: .75rem; color: #b9aee0; padding: 6px 0 0; }
+.lg-soon { text-align: center; font-size: .78rem; color: #9a93b5; padding: 0 8px 10px; }
+.lg-rewards { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.lg-rewards .rw { flex: 1 1 200px; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--line, #444); }
+.lg-rewards .rw.got { border-color: #f2c14e; }
+.lg-rewards .rw .at { font-family: var(--mono); font-weight: 700; }
+.lg-chal { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.lg-cat { background: var(--surface-2); border-radius: 8px; padding: 10px 12px; min-width: 0; }
+.lg-cat h3 { font-size: 1rem; display: flex; justify-content: space-between; gap: 8px; }
+.lg-item { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: start; padding: 5px 0; border-top: 1px solid rgba(128,128,128,.18); }
+.lg-item:first-of-type { border-top: 0; }
+.lg-item .why { grid-column: 2; font-size: .8rem; }
+.lg-item.done b { color: var(--good, #3fd23f); }
+.lg-parts { grid-column: 2; margin: 4px 0 0; padding: 0; list-style: none; font-size: .82rem; }
+.lg-parts li { display: flex; gap: 6px; align-items: baseline; padding: 1px 0; }
+.lg-parts li.done { opacity: .7; }
 .tree { background: var(--surface-2); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .tree header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .tree h3 { font-size: 1.05rem; }
@@ -1620,6 +1638,23 @@ details.ab-lv[open] .ab-strip { display: none; }
     <div class="tal-detail" id="talDetail">Select a talent to read what each rank does.</div>
     <div class="tal-plan" id="talPlan"></div>
     <p class="hint" id="talSource"></p>
+  </section>
+
+  <section class="panel" id="legacyPanel" data-view="talents" lang="en">
+    <header class="tal-head">
+      <h2>Legacy</h2>
+      <span class="num" id="lgPoints">– points</span>
+      <span class="row">
+        <span class="seg" role="group" aria-label="Click to"><button id="lgAdd" aria-pressed="true">Add point</button><button id="lgRem" aria-pressed="false">Remove point</button></span>
+        <button class="ghost" id="lgReset">Reset all</button>
+      </span>
+    </header>
+    <p class="hint">Legacy Points are earned once per account, one for each challenge below, and every character spends them on its own perks, up to 16. Click a perk to spend a point; right-click (or switch to Remove point) to take one back. A perk in the middle column needs 5 points in its tree, one on the right 10, and an arrow means it needs a point in the perk before it. The game doesn't share Legacy picks with add-ons yet, so set them here to match it; this character's picks are kept apart from your other characters'. Challenges tick themselves where the hub can tell (your characters' levels and profession skill, this character's reputation and the bosses it has looted); tick the rest yourself.</p>
+    <div class="tal-trees lg-trees" id="lgTrees"><p class="empty">Loading the Legacy trees…</p></div>
+    <div class="tal-detail" id="lgDetail">Select a perk to read what each rank does.</div>
+    <div class="lg-rewards" id="lgRewards"></div>
+    <div class="lg-chal" id="lgChal"></div>
+    <p class="hint" id="lgSource"></p>
   </section>
 </div>
 </main>
@@ -2792,7 +2827,7 @@ details.ab-lv[open] .ab-strip { display: none; }
     try {
       const st = await (await fetch("/api/status")).json();
       const before = myFullName(), wasPerson = document.body.classList.contains("is-person");
-      S.status = st; renderHealth(); renderCharPick(); renderCharList();
+      S.status = st; renderHealth(); renderCharPick(); renderCharList(); lgRefresh();
       // someone the owner added: their own ledger, without the hub's own controls
       const person = !!(st.account && !st.account.owner);
       document.body.classList.toggle("is-person", person);
@@ -6431,7 +6466,7 @@ details.ab-lv[open] .ab-strip { display: none; }
   const SECTIONS = {
     ledger: [["📜", "Overview", ["dash", "board", "invPanel"]], ["📈", "Report", ["lvlReport", "histPanel"]]],
     quests: [["❗", "Quests", ["qlogPanel", "questPanel"]], ["🎁", "Gear from quests", ["gearPanel"]]],
-    talents: [["🌳", "Talents", ["talPanel"]], ["✨", "Abilities", ["abPanel"]], ["🛡️", "Gear", ["wornPanel", "amrPanel"]], ["🤝", "Reputation", ["repPanel"]]],
+    talents: [["🌳", "Talents", ["talPanel"]], ["🏅", "Legacy", ["legacyPanel"]], ["✨", "Abilities", ["abPanel"]], ["🛡️", "Gear", ["wornPanel", "amrPanel"]], ["🤝", "Reputation", ["repPanel"]]],
     collectables: [["🏆", "Collection", ["collPanel", "collectView"]], ["📚", "Library Books", ["booksPanel"]], ["🛏️", "Quest chains", ["chainPanel"]], ["🗝️", "Secrets", ["secretPanel"]], ["🎒", "Bags", ["bagsPanel"]]],
     skills: [["📊", "Overview", ["skillsPanel", "favorPanel"]], ["🧭", "Profession guide", ["profPlanPanel"]], ["💰", "Market", ["marketPanel"]], ["🌿", "Gathering", ["gatherPanel"]],
       ["📖", "Recipes", ["recipePanel"]], ["🧱", "Materials", ["matPanel"]]],
@@ -6602,7 +6637,7 @@ details.ab-lv[open] .ab-strip { display: none; }
     if (v === "collectables") { loadCollect(); loadBooks(); loadBags(); }
     if (v === "skills") { loadRecipes(); renderFavor(); loadAhHistory(); loadProfGuides(); }
     if (v === "dungeons") loadDungeons();
-    if (v === "talents") { loadAbilities(); renderGearWorn(); }
+    if (v === "talents") { loadAbilities(); renderGearWorn(); loadLegacy(); }
     if (v === "settings") loadSettings();
   }
   function setView() {
@@ -7001,6 +7036,206 @@ details.ab-lv[open] .ab-strip { display: none; }
   try { const t = localStorage.getItem("ledger.ctab"); if (t && C_TABS.some((x) => x[0] === t)) CV.tab = t; } catch {}
   let cT; $("cText").oninput = () => { clearTimeout(cT); cT = setTimeout(renderCollect, 200); };
   for (const id of ["cShow", "cSrc", "cFac"]) $(id).onchange = renderCollect;
+  // ---------- Legacy: account-wide points from challenges (shared/legacyticks for the ones the hub can't tell),
+  // spent per character on perks in three trees (state/legacy), up to the cap ----------
+  const LG = { data: null, ranks: {}, ticks: {}, sel: null, remove: false, saveT: null, dirty: false, unsub: null, unsubT: null, tip: null, open: {} };
+  const lgSpent = () => Object.values(LG.ranks).reduce((a, b) => a + b, 0);
+  const lgTreeSpent = (tree, belowGate = 99) => tree.nodes.reduce((a, n) => a + (n.gate < belowGate ? LG.ranks[n.id] || 0 : 0), 0);
+  const lgNode = (id) => { for (const t of LG.data.trees) for (const n of t.nodes) if (n.id === id) return [t, n]; return [null, null]; };
+  const lgReqMet = (n) => !n.req || (LG.ranks[n.req] || 0) > 0;
+  const lgUnlocked = (tree, n) => lgTreeSpent(tree, n.gate) >= n.gate && lgReqMet(n);
+  function lgCanAdd(tree, n) { return (LG.ranks[n.id] || 0) < n.max && lgSpent() < LG.data.cap && lgUnlocked(tree, n); }
+  function lgCanRemove(tree, n) {
+    if (!(LG.ranks[n.id] > 0)) return false;
+    LG.ranks[n.id]--;
+    const ok = tree.nodes.every((m) => !(LG.ranks[m.id] > 0) || lgUnlocked(tree, m));
+    LG.ranks[n.id]++;
+    return ok;
+  }
+  function lgSave() {
+    clearTimeout(LG.saveT); LG.dirty = true;
+    LG.saveT = setTimeout(() => write(() => db.doc("state/legacy").set({ ranks: { ...LG.ranks }, updatedAt: Date.now() })).finally(() => { LG.dirty = false; }), 800);
+  }
+  function lgChange(tree, n, dir) {
+    LG.sel = n.id;
+    if (!S.canWrite || !db) { renderLegacy(); return; }
+    if (dir > 0 && lgCanAdd(tree, n)) LG.ranks[n.id] = (LG.ranks[n.id] || 0) + 1;
+    else if (dir < 0 && lgCanRemove(tree, n)) { LG.ranks[n.id]--; if (!LG.ranks[n.id]) delete LG.ranks[n.id]; }
+    else { renderLegacy(); return; }
+    renderLegacy(); lgSave();
+  }
+  // what the hub can tell by itself: the best of your characters per class, profession skill across your characters,
+  // this character's reputation and the creatures it has looted
+  function lgAuto(c) {
+    const a = c.auto; if (!a) return null;
+    if (a.cls) {
+      const best = ((S.status && S.status.characters) || []).filter((x) => String(x.cls || "").split(/[ (]/)[0] === a.cls).sort((x, y) => (y.level || 0) - (x.level || 0))[0];
+      return best && best.level ? { done: best.level >= a.level, why: `${cpName(best)}, level ${best.level}` } : null;
+    }
+    if (a.prof) {
+      let best = null;
+      for (const k of Object.values((S.known && S.known.byChar) || {})) { const p = k.profs && k.profs[a.prof]; if (p && p.skill != null && (!best || p.skill > best.skill)) best = { name: k.name, skill: p.skill }; }
+      return best ? { done: best.skill >= a.skill, why: `${best.name}, ${best.skill}` } : null;
+    }
+    if (a.rep) {
+      const r = repsList().find((x) => a.rep.includes(x.name));
+      return r ? { done: r.standing === "Exalted", why: `${r.name}: ${r.standing}` } : null;
+    }
+    if (a.boss) { const n = a.boss.find((b) => lgLooted(b)); return n ? { done: true, why: `${n} looted` } : null; }
+    return null;
+  }
+  function lgLooted(name) {
+    if (!name) return false;
+    const L = (S.loot && S.loot.npcs) || {}; const want = name.toLowerCase();
+    if (!LG.lootNames || LG.lootFrom !== L) { LG.lootFrom = L; LG.lootNames = new Set(Object.values(L).map((e) => String(e.n || "").toLowerCase())); }
+    return LG.lootNames.has(want);
+  }
+  const lgPartDone = (p) => !!LG.ticks[p.id] || lgLooted(p.boss);
+  function lgStatus(c) {
+    if (c.parts) { const d = c.parts.filter(lgPartDone).length; return { done: !!LG.ticks[c.id] || d === c.parts.length, why: `${d} of ${c.parts.length}`, auto: d === c.parts.length }; }
+    const au = lgAuto(c);
+    if (au && au.done) return { done: true, why: au.why, auto: true };
+    return { done: !!LG.ticks[c.id], why: au ? au.why : "" };
+  }
+  const lgEarned = () => LG.data ? LG.data.challenges.filter((c) => lgStatus(c).done).length : 0;
+  function lgTick(id, on) {
+    if (!S.canWrite || !db) return;
+    if (on) LG.ticks[id] = true; else delete LG.ticks[id];
+    renderLegacy();
+    write(() => db.doc("shared/legacyticks").set({ ticks: { ...LG.ticks }, updatedAt: Date.now() }));
+  }
+  function lgTipShow(tree, n, anchor) {
+    if (!tree) { if (LG.tip) LG.tip.hidden = true; return; }
+    if (!LG.tip) { LG.tip = el("div", "ttip"); document.body.append(LG.tip); }
+    const t = LG.tip, r = LG.ranks[n.id] || 0;
+    t.replaceChildren(el("b", null, n.name), el("div", "rk2", `Rank ${r}/${n.max}`));
+    if (r > 0) t.append(el("div", "now", n.desc[r - 1] || ""));
+    if (r < n.max) { if (r > 0) t.append(el("div", "nx", "Next rank:")); t.append(el("div", "now", n.desc[r] || "")); }
+    if (n.gate && lgTreeSpent(tree, n.gate) < n.gate) t.append(el("div", "req", `Requires ${n.gate} points in ${tree.name}`));
+    if (n.req && !lgReqMet(n)) { const [, p] = lgNode(n.req); t.append(el("div", "req", `Requires a point in ${p ? p.name : n.req}`)); }
+    if (r < n.max && S.canWrite) t.append(el("div", "hint2", LG.remove ? "Click to remove a point" : "Click to learn · right-click to remove"));
+    t.hidden = false;
+    const rc = anchor.getBoundingClientRect(), w = Math.min(300, window.innerWidth - 16);
+    let x = rc.right + 8; if (x + w > window.innerWidth - 8) x = Math.max(8, rc.left - w - 8);
+    t.style.left = x + "px"; t.style.top = Math.max(8, Math.min(rc.top, window.innerHeight - t.offsetHeight - 8)) + "px";
+  }
+  function renderLegacy() {
+    if (!LG.data) return;
+    const D = LG.data, earned = lgEarned(), spent = lgSpent(), canSpend = Math.min(earned, D.cap);
+    $("lgPoints").textContent = `${spent} / ${D.cap} spent · ${earned} of ${D.challenges.length} earned on your account` + (spent > canSpend ? ` · ${spent - canSpend} planned ahead` : canSpend > spent ? ` · ${canSpend - spent} to spend` : "");
+    // the trees: three columns (open, 5 points, 10 points in the tree)
+    const wrap = $("lgTrees"); wrap.replaceChildren();
+    const cols = Math.max(1, getComputedStyle(wrap).gridTemplateColumns.split(" ").filter(Boolean).length);
+    const treeW = ((wrap.clientWidth || 1200) - 16 * (cols - 1)) / cols;
+    const CELL = Math.max(64, Math.min(110, Math.floor((treeW - 40) / 3)));
+    const ICON = Math.round(CELL * 0.6), PAD = Math.round((CELL - ICON) / 2), NS = "http://www.w3.org/2000/svg";
+    for (const tree of D.trees) {
+      const box = el("div", "ctree");
+      const h = el("header"); const h3 = el("h3"); if (tree.icon) h3.append(iconImg(tree.icon, "tic")); h3.append(tree.name);
+      const ts = lgTreeSpent(tree); h.append(h3, el("span", "tpts", `${ts} point${ts === 1 ? "" : "s"}`));
+      const cl = el("div", "lg-cols"); for (const g of D.gates) cl.append(el("span", null, g ? `${g} points` : "Open"));
+      const rows = Math.max(...tree.nodes.map((n) => n.row));
+      const grid = el("div", "ctgrid"); grid.style.width = 3 * CELL + "px"; grid.style.height = rows * CELL + "px";
+      const at = (n) => ({ x: n.col * CELL + CELL / 2, y: (n.row - 1) * CELL + CELL / 2 });
+      const svg = document.createElementNS(NS, "svg"); svg.setAttribute("width", 3 * CELL); svg.setAttribute("height", rows * CELL);
+      for (const n of tree.nodes) {
+        if (!n.req) continue;
+        const [, p] = lgNode(n.req); if (!p) continue;
+        const a = at(p), b = at(n), half = ICON / 2 + 2, on = lgReqMet(n);
+        const x1 = a.x + half, x2 = b.x - half;
+        const pl = document.createElementNS(NS, "polyline");
+        pl.setAttribute("points", `${x1},${a.y} ${x2},${b.y}`); pl.setAttribute("class", "carrow" + (on ? " on" : "")); svg.append(pl);
+        const L = Math.round(ICON / 5), head = document.createElementNS(NS, "polygon");
+        head.setAttribute("points", `${x2},${b.y} ${x2 - L},${b.y - L * 0.6} ${x2 - L},${b.y + L * 0.6}`);
+        head.setAttribute("class", "carrow" + (on ? " on" : "")); head.style.fill = on ? "#e8b64c" : "#8a8a8a"; svg.append(head);
+      }
+      grid.append(svg);
+      for (const n of tree.nodes) {
+        const r = LG.ranks[n.id] || 0;
+        const b = el("button", "cnode"); b.type = "button";
+        b.style.left = n.col * CELL + PAD + "px"; b.style.top = (n.row - 1) * CELL + PAD + "px"; b.style.width = b.style.height = ICON + "px";
+        const open = lgUnlocked(tree, n) && lgSpent() < D.cap;
+        b.classList.add(r >= n.max ? "full" : r > 0 ? "some" : open ? "open" : "locked");
+        if (LG.sel === n.id) b.classList.add("sel");
+        b.append(iconImg(n.icon));
+        const rk = el("span", "rk", `${r}/${n.max}`); const fs = Math.max(11, Math.round(ICON * 0.19));
+        rk.style.fontSize = fs + "px"; rk.style.lineHeight = Math.round(fs * 1.45) + "px"; b.append(rk);
+        b.setAttribute("aria-label", `${n.name}, ${r} of ${n.max}`);
+        b.onclick = () => lgChange(tree, n, LG.remove ? -1 : 1);
+        b.oncontextmenu = (e) => { e.preventDefault(); lgChange(tree, n, -1); };
+        b.onmouseenter = () => lgTipShow(tree, n, b); b.onmouseleave = () => lgTipShow(null);
+        b.onfocus = () => lgTipShow(tree, n, b); b.onblur = () => lgTipShow(null);
+        grid.append(b);
+      }
+      box.append(h, cl, grid);
+      if (tree.future) box.append(el("div", "lg-soon", `${tree.future} more perks are still to come in a game update.`));
+      wrap.append(box);
+    }
+    const det = $("lgDetail");
+    if (LG.sel) {
+      const [tree, n] = lgNode(LG.sel); const r = LG.ranks[n.id] || 0;
+      det.replaceChildren(el("b", null, n.name), document.createTextNode(`  ${tree.name} · rank ${r}/${n.max}`));
+      if (n.gate) det.append(el("div", "hint", `Needs ${n.gate} points in ${tree.name}.`));
+      if (n.req) { const [, p] = lgNode(n.req); if (p) det.append(el("div", "hint", `Needs a point in ${p.name}.`)); }
+      n.desc.forEach((d, i) => det.append(el("p", i < r ? null : "muted", `Rank ${i + 1}: ${d}`)));
+    }
+    // rewards by points earned
+    const rw = $("lgRewards"); rw.replaceChildren();
+    for (const x of D.rewards) {
+      const got = earned >= x.at, c = el("div", "rw" + (got ? " got" : ""));
+      c.append(el("span", "at", `${x.at} points  `), whA("item", x.item, x.n), el("div", "hint", `${x.kind} · ${got ? "earned" : `${x.at - earned} more to go`}`));
+      rw.append(c);
+    }
+    // the challenges, by kind
+    const box = $("lgChal"); box.replaceChildren();
+    const cats = [...new Set(D.challenges.map((c) => c.cat))];
+    for (const cat of cats) {
+      const list = D.challenges.filter((c) => c.cat === cat), st = list.map(lgStatus);
+      const sec = el("div", "lg-cat"); const h = el("h3"); h.append(el("span", null, cat), el("span", "num muted", `${st.filter((s) => s.done).length} / ${list.length}`));
+      sec.append(h);
+      list.forEach((c, i) => {
+        const s = st[i], row = el("div", "lg-item" + (s.done ? " done" : ""));
+        const cb = el("input"); cb.type = "checkbox"; cb.checked = s.done; cb.disabled = !!s.auto || !S.canWrite;
+        cb.title = s.auto ? "Done, as far as the hub can tell" : "Tick when you've done it";
+        cb.onchange = () => lgTick(c.id, cb.checked);
+        row.append(cb, el("b", null, c.name));
+        row.append(el("div", "why muted", c.need + (s.why ? ` (${s.done && s.auto ? "✓ " : ""}${s.why})` : "")));
+        if (c.parts) {
+          const det2 = el("details"); det2.className = "why"; det2.open = !!LG.open[c.id];
+          det2.ontoggle = () => { LG.open[c.id] = det2.open; };
+          det2.append(el("summary", null, "Which ones"));
+          const ul = el("ul", "lg-parts");
+          for (const p of c.parts) {
+            const done = lgPartDone(p), li = el("li", done ? "done" : "");
+            const pc = el("input"); pc.type = "checkbox"; pc.checked = done; pc.disabled = (!LG.ticks[p.id] && lgLooted(p.boss)) || !S.canWrite;
+            pc.onchange = () => lgTick(p.id, pc.checked);
+            li.append(pc, el("span", null, p.n + (p.boss && p.boss !== p.n ? ` · ${p.boss}` : "") + (lgLooted(p.boss) ? " (looted)" : "")));
+            if (p.note) li.title = p.note;
+            ul.append(li);
+          }
+          det2.append(ul); row.append(det2);
+        }
+        sec.append(row);
+      });
+      box.append(sec);
+    }
+    $("lgSource").textContent = `Challenges, perks and rewards as of the ${D.checked} check (Forever client 1.60.1), described in our own words. Blizzard may change them in an update; the tree layout here is ours.`;
+  }
+  let lgRT = null;
+  function lgRefresh() { if (!LG.data) return; clearTimeout(lgRT); lgRT = setTimeout(renderLegacy, 150); }
+  function loadLegacy() {
+    if (LG.loading) return; LG.loading = true;
+    fetch("legacy-forever.json").then((r) => r.json()).then((d) => { LG.data = d; renderLegacy(); })
+      .catch(() => { LG.loading = false; $("lgTrees").replaceChildren(el("p", "empty", "Couldn't load the Legacy trees. Reload the page to try again.")); });
+    if (db) {
+      LG.unsub = db.doc("state/legacy").onSnapshot((s) => { if (LG.dirty || s.metadata.hasPendingWrites) return; LG.ranks = { ...((s.exists && s.data().ranks) || {}) }; lgRefresh(); }, () => {}) || null;
+      LG.unsubT = db.doc("shared/legacyticks").onSnapshot((s) => { if (s.metadata.hasPendingWrites) return; LG.ticks = { ...((s.exists && s.data().ticks) || {}) }; lgRefresh(); }, () => {}) || null;
+    }
+  }
+  const lgMode = (rem) => { LG.remove = rem; $("lgAdd").setAttribute("aria-pressed", String(!rem)); $("lgRem").setAttribute("aria-pressed", String(rem)); };
+  $("lgAdd").onclick = () => lgMode(false); $("lgRem").onclick = () => lgMode(true);
+  $("lgReset").onclick = () => { if (!LG.data || !lgSpent() || !S.canWrite) return; if (!confirm("Take back every Legacy point on this character?")) return; LG.ranks = {}; renderLegacy(); lgSave(); };
+  window.addEventListener("resize", () => { if (curView === "talents") lgRefresh(); });
   window.addEventListener("hashchange", setView);
   tidyIntros();
   try { for (const id of JSON.parse(localStorage.getItem("ll-favs") || "[]")) FAV.ids.add(id); } catch {}
@@ -7513,7 +7748,7 @@ details.ab-lv[open] .ab-strip { display: none; }
     db.doc("shared/gatherpool").onSnapshot((s) => { S.gpool = s.exists ? s.data() : null; try { renderGather(); } catch (e) { console.error(e); } }, () => {});
     db.doc("shared/favorites").onSnapshot((s) => { if (!s.exists) return; FAV.ids = new Set((s.data().ids || []).filter((x) => typeof x === "string")); try { localStorage.setItem("ll-favs", JSON.stringify([...FAV.ids])); } catch {} applyFavs(); }, () => {});
     db.doc("shared/craftplan").onSnapshot((s) => { S.craftPlan = s.exists ? s.data() : null; }, () => {});
-    db.doc("shared/knownrecipes").onSnapshot((s) => { S.known = s.exists ? s.data() : null; renderRecipes(); }, () => {});
+    db.doc("shared/knownrecipes").onSnapshot((s) => { S.known = s.exists ? s.data() : null; renderRecipes(); lgRefresh(); }, () => {});
     db.doc("state/fishing").onSnapshot((s) => { S.fishing = s.exists ? s.data() : null; try { renderProfPlan(); renderGather(); } catch (e) { console.error(e); } }, () => {});
     db.doc("state/books").onSnapshot((s) => { S.books = s.exists ? s.data() : null; if (BOOKS.data) { renderBooks(); renderDash(); } }, () => {});
     db.doc("state/bookticks").onSnapshot((s) => { S.bookTicks = s.exists ? s.data() : null; if (BOOKS.data) renderBooks(); }, () => {});
@@ -7537,17 +7772,17 @@ details.ab-lv[open] .ab-strip { display: none; }
     db.doc("state/questmarks").onSnapshot((s) => { if (s.metadata.hasPendingWrites) return; const d = (s.exists && s.data()) || {}; QD.marks = { done: { ...(d.done || {}) }, hidden: { ...(d.hidden || {}) } }; renderQuests(); renderGear(); }, () => {});
     db.doc("shared/talentplans").onSnapshot((s) => { S.tplan = s.exists ? s.data() : null; renderTalPlan(); }, () => {});
     loadTalents(charClass());
-    db.doc("state/collections").onSnapshot((s) => { S.coll = s.exists ? s.data() : null; renderCollections(); renderCollect(); renderRecipes(); renderMaterials(); renderFavor(); }, () => {});
+    db.doc("state/collections").onSnapshot((s) => { S.coll = s.exists ? s.data() : null; renderCollections(); lgRefresh(); renderCollect(); renderRecipes(); renderMaterials(); renderFavor(); }, () => {});
     db.collection("dings").orderBy("at", "asc").limit(500).onSnapshot((q) => { S.dings = q.docs.map((d) => ({ id: d.id, data: d.data() })); renderLog(); }, () => {});
     db.collection("sessions").orderBy("startedAt", "desc").limit(200).onSnapshot((q) => { S.sessions = q.docs.map((d) => ({ ...d.data(), _id: d.id })); S.sessionsLoaded = true; renderSession(); renderLog(); reconcileSessions(); renderHistory(); renderReport(); }, () => {});
     db.doc("shared/inventories").onSnapshot((s) => { S.inv = s.exists ? s.data() : null; renderInv(); renderDash(); renderRecipes(); renderAbilitySum(); renderReport(); if (BAGS.data) renderBags(); }, () => {});
     db.doc("shared/hiddenchars").onSnapshot((s) => { S.hidden = s.exists ? s.data() : null; renderInv(); renderRecipes(); renderAbilitySum(); renderReport(); if (BAGS.data) renderBags(); }, () => {});
     db.doc("shared/items").onSnapshot((s) => { S.invItems = s.exists ? s.data() : null; renderInv(); renderRecipes(); }, () => {});
-    db.doc("state/addonreps").onSnapshot((s) => { S.areps = s.exists ? s.data() : null; renderCollections(); }, () => {});
+    db.doc("state/addonreps").onSnapshot((s) => { S.areps = s.exists ? s.data() : null; renderCollections(); lgRefresh(); }, () => {});
     db.doc("state/addonskills").onSnapshot((s) => { S.askills = s.exists ? s.data() : null; renderCollections(); renderRecipes(); renderMaterials(); renderFavor(); renderSession(); }, () => {});
     db.doc("state/trainerrecipes").onSnapshot((s) => { S.trainerRecipes = s.exists ? s.data() : null; renderRecipes(); }, () => {});
     db.doc("state/vendors").onSnapshot((s) => { S.vendors = s.exists ? s.data() : null; renderRecipes(); renderMaterials(); renderFavor(); }, () => {});
-    db.doc("state/loot").onSnapshot((s) => { S.loot = s.exists ? s.data() : null; if (DG.data) { for (const d of DG.data.dungeons) d._hay = null; renderDungeons(); } }, () => {});
+    db.doc("state/loot").onSnapshot((s) => { S.loot = s.exists ? s.data() : null; lgRefresh(); if (DG.data) { for (const d of DG.data.dungeons) d._hay = null; renderDungeons(); } }, () => {});
     db.doc("state/addon").onSnapshot((s) => { S.addon = s.exists ? s.data() : null; renderAddonStatus(); renderHealth(); }, () => {});
     db.doc("state/xptable").onSnapshot((s) => { S.xpt = s.exists ? s.data() : null; renderHistory(); renderReport(); }, () => {});
     db.collection("tasks").orderBy("createdAt", "asc").limit(300).onSnapshot((q) => { S.tasks = q.docs.map((d) => ({ id: d.id, data: d.data() })); renderTasks(); }, () => {});
