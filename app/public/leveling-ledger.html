@@ -6202,6 +6202,7 @@ details.ab-lv[open] .ab-strip { display: none; }
       if (g.lv) {
         const L = g.lv, steps = [["hard", "Hard"], ["medium", "Medium"], ["at", "At level"], ["easy", "Easy"]].filter(([k]) => L[k]);
         steps.forEach(([k, t], i) => { const sp = el("span", "dq-step", `${t} ${L[k]}`); const next = steps[i + 1]; if (lv && lv >= L[k] && (!next || lv < L[next[0]])) sp.classList.add("now"); line.append(i ? " · " : "", sp); });
+        if (L.est) { const e = el("span", "muted", " (estimated)"); e.title = "The guide gives no ranges for this dungeon: estimated from its bosses' levels, the way the guide's ranges sit against the bosses in other dungeons"; line.append(e); }
         if (lv && lv < L.hard) line.append(el("span", "muted", ` · you're ${lv}: not yet`));
       }
       for (const k of g.keys || []) { const kk = el("span", "dq-key"); kk.append(" 🔑 ", whA("search", k.item, k.item), `: ${k.why}${k.lp ? ` (or Lockpicking ${k.lp})` : ""}`); line.append(kk); }

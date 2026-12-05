@@ -2,7 +2,7 @@
 # Effort / Share? / Starts" table, copied with its tabs) into facts for the Dungeons page's "Quests to gather":
 #   python3 -I curate_dungeon_quests.py pasted.txt
 # writes app/public/dungeon-quests-forever.json:
-#   { "source", "fetched", "groups": [ { "key": dungeon key, "n": name, "wing"?, "lv"?: { "hard", "medium", "at", "easy"? },
+#   { "source", "fetched", "groups": [ { "key": dungeon key, "n": name, "wing"?, "lv"?: { "hard", "medium", "at", "easy"?, "est"?: our estimate },
 #       "keys"?: [ { "item", "lp"?: lockpicking skill, "why": our words } ],
 #       "quests": [ { "n", "lv", "ids": [quest ids in our quest data], "side"?: "A" | "H", "share"?: "pre" | "drop" | "esc" |
 #         "item" | "loot", "cls"?, "prof"?, "inside"?: true, "at"?: where it starts (zone, place, NPC), "way"?: [x, y],
@@ -73,6 +73,10 @@ TIPS = {
     "Shards of the Felvine": "opens once you've been through all of Dire Maul",
     "Amongst the Ruins": "picking up the Fathom Core summons Baron Aquanis",
     "Scourge of the Downs": "the whole party should finish it before the escort",
+}
+ESTIMATED = {
+    "ZUL_FARRAK": {"hard": 41, "medium": 44, "at": 46, "easy": 50},  # bosses 45-48
+    "MARAUDON": {"hard": 43, "medium": 46, "at": 48, "easy": 52},    # bosses 47-51
 }
 CLASSES = ("Paladin", "Warlock", "Mage", "Shaman", "Priest", "Druid", "Hunter", "Rogue", "Warrior")
 PROFS = {"Blacksmiths": "Blacksmithing"}
@@ -248,6 +252,10 @@ def main(path):
         for q in gr["quests"]:
             if "pre" not in q and q.get("share") == "pre":
                 pass
+    # dungeons the guide gives no level ranges for: our estimate from their bosses' levels, the way the guide's ranges sit
+    # against the bosses elsewhere (hard about 4 under the lowest boss, at level 1-2 over, easy 4-5 above that)
+    for gr in groups:
+        if "lv" not in gr and gr["key"] in ESTIMATED: gr["lv"] = {**ESTIMATED[gr["key"]], "est": True}
     out = {"source": "a WoW Forever dungeon quest guide pasted by the owner: facts only (quests, levels, starts, prerequisites)",
            "fetched": datetime.date.today().isoformat(), "groups": groups}
     with open(OUT, "w", encoding="utf-8") as f: json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
