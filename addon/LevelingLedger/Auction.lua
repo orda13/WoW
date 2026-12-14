@@ -191,59 +191,50 @@ local function alertTargets()
     print("  " .. ((ok and (link or name)) or ("item " .. h.id)) .. ": " .. (ns.coins and ns.coins(h.p) or h.p) .. " (target " .. (ns.coins and ns.coins(h.want) or h.want) .. ", " .. (h.n or 0) .. " listed)")
   end
 end
--- ---------- disenchanting: what a green or blue armor or weapon breaks into, valued at auction prices ----------
--- Classic's disenchanting table (Forever may differ), by item level. Greens: armor mostly dust, weapons mostly
--- essence, a small chance of a shard. Blues: a shard (a Nexus Crystal now and then from item level 56).
--- { max item level, dust id, dust avg, essence id, essence avg, shard id, shard chance, Enchanting skill to disenchant }
-local DE_GREEN = {
-  { 15, 10940, 1.5, 10938, 1.5, nil, 0, 1 }, { 20, 10940, 2.5, 10939, 1.5, 10978, 0.05, 1 },
-  { 25, 10940, 5, 10998, 1.5, 10978, 0.1, 25 }, { 30, 11083, 1.5, 11082, 1.5, 11084, 0.05, 50 },
-  { 35, 11083, 3.5, 11134, 1.5, 11138, 0.05, 75 }, { 40, 11137, 1.5, 11135, 1.5, 11139, 0.05, 100 },
-  { 45, 11137, 3.5, 11174, 1.5, 11177, 0.05, 125 }, { 50, 11176, 1.5, 11175, 1.5, 11178, 0.05, 150 },
-  { 55, 11176, 3.5, 16202, 1.5, 14343, 0.05, 175 }, { 65, 16204, 1.5, 16203, 1.5, 14344, 0.05, 225 },
-}
-local DE_BLUE = { { 25, 10978, 25 }, { 30, 11084, 50 }, { 35, 11138, 75 }, { 40, 11139, 100 }, { 45, 11177, 125 },
-  { 50, 11178, 150 }, { 55, 14343, 175 }, { 65, 14344, 225 } }
-local NEXUS = 20725
--- what you'd get selling a material: its newest price, less the 5% cut
--- (a scan in progress counts first: its prices are the newest)
+-- ---------- disenchanting: what a green, blue or purple armor or weapon breaks into, valued at auction prices ----------
+-- Forever's own odds (DisenchantData.lua, ns.deData: from Wowhead's WoW Forever database, by quality, weapon or armor
+-- and item level), each result's chance and how many; items that can't be disenchanted are left out.
+-- what you'd get selling a material: its newest price, less the 5% cut (a scan in progress counts first: its prices are the newest)
 local function matSell(id) local s = seen[id]; if s and s.p and s.p > 0 then return s.p * 0.95 end local pr = ns.ahPrice(id); return pr and pr.p and pr.p > 0 and pr.p * 0.95 or nil end
--- the expected value of disenchanting an item: { v = copper, skill = Enchanting needed, parts = "..." } or nil
-function ns.deValue(id)
-  id = tonumber(id); if not id then return nil end
+-- the Enchanting skill to disenchant an item, by item level
+local function deSkill(il, q)
+  if il <= 20 then return 1 end
+  if il <= 60 then return math.min(200, 25 * math.ceil((il - 20) / 5)) end
+  return (q == 4 and il >= 80) and 300 or 225
+end
+-- what an item disenchants into: { { chance %, material, min, max }, ... }, the Enchanting skill it needs
+function ns.deResults(id)
+  id = tonumber(id); local D = ns.deData; if not id or not D or D.no[id] then return nil end
   local info = itemInfo(id)
   local db = ns.db and ns.db()
   local saved = db and db.ahinfo and db.ahinfo[id]
   local q, il, gear, weapon
   if info then q, il, gear, weapon = info.q, info.il, info.c == 2 or info.c == 4, info.c == 2
   elseif saved then q, il, gear, weapon = saved.q, saved.il, saved.k == "Armor" or saved.k == "Weapon", saved.k == "Weapon" end
-  if not gear or not il or il < 5 or (q ~= 2 and q ~= 3) then return nil end
-  if q == 2 then
-    for _, r in ipairs(DE_GREEN) do
-      if il <= r[1] then
-        local pd, pe = weapon and 0.2 or 0.75, weapon and 0.75 or 0.2
-        local d, e, sh = matSell(r[2]), matSell(r[4]), r[6] and matSell(r[6])
-        if not d and not e then return nil end
-        local v = pd * r[3] * (d or 0) + pe * r[5] * (e or 0) + (sh and r[7] * sh or 0)
-        return { v = math.floor(v), skill = r[8], partial = not (d and e) }
-      end
-    end
-  else
-    for _, r in ipairs(DE_BLUE) do
-      if il <= r[1] then
-        local sh = matSell(r[2]); if not sh then return nil end
-        local v = il >= 56 and (0.995 * sh + 0.005 * (matSell(NEXUS) or 0)) or sh
-        return { v = math.floor(v), skill = r[3] }
-      end
-    end
+  if not gear or not il or il < 5 or not D.bands[q or 0] then return nil end
+  if info and (info.loc == "INVTYPE_BODY" or info.loc == "INVTYPE_TABARD" or info.loc == "" or info.loc == "INVTYPE_NON_EQUIP") then return nil end
+  for _, r in ipairs(D.bands[q][weapon and 1 or 2]) do
+    if il <= r[1] then local out = {}; for i = 2, #r do out[#out + 1] = r[i] end; return out, deSkill(il, q) end
   end
   return nil
+end
+-- the expected value of disenchanting an item: { v = copper, skill = Enchanting needed, partial = some materials unpriced } or nil
+function ns.deValue(id)
+  local res, skill = ns.deResults(id); if not res then return nil end
+  local v, priced, missing = 0, 0, 0
+  for _, r in ipairs(res) do
+    local each = matSell(r[2])
+    if each then v = v + r[1] / 100 * (r[3] + r[4]) / 2 * each; priced = priced + r[1] else missing = missing + r[1] end
+  end
+  -- most of the odds unpriced: no value to go on
+  if priced < 50 then return nil end
+  return { v = math.floor(v), skill = skill, partial = missing > 0, res = res }
 end
 local function enchanting()
   local c = ns.char and ns.char(); local sk = c and c.skills and c.skills.Enchanting
   return sk and tonumber(sk.rank) or 0
 end
--- the tooltip line on green and blue gear: what it disenchants into, and whether the cheapest listing is under that
+-- the tooltip line on green, blue and purple gear: what it disenchants into, and whether the cheapest listing is under that
 function ns.addDeLine(tt, id, spaced)
   if not tt or not id then return false end
   local de = ns.deValue(id); if not de or de.v <= 0 then return false end
@@ -253,10 +244,16 @@ function ns.addDeLine(tt, id, spaced)
   local right = "~" .. coins(de.v)
   if pr and pr.p and pr.p > 0 and pr.p < de.v then right = right .. " |cff40ff40(listed for " .. coins(pr.p) .. ": " .. coins(de.v - pr.p) .. " less)|r" end
   local need = enchanting() >= de.skill and "" or (" |cff9d9d9d(Enchanting " .. de.skill .. ")|r")
-  tt:AddDoubleLine("|cffa335eeDisenchants into|r" .. need, right, 1, 1, 1, 1, 1, 1)
+  tt:AddDoubleLine("|cffa335eeDisenchants into|r" .. need, right .. (de.partial and " |cff9d9d9d*|r" or ""), 1, 1, 1, 1, 1, 1)
+  local get = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  for _, r in ipairs(de.res) do
+    local ok, name = pcall(get, r[2])
+    local n = r[3] == r[4] and (r[3] > 1 and (" x" .. r[3]) or "") or (" x" .. r[3] .. "-" .. r[4])
+    tt:AddLine("  |cff9d9d9d" .. r[1] .. "%|r " .. ((ok and name) or (ns.deData.names[r[2]]) or ("item " .. r[2])) .. n, 0.85, 0.85, 0.85)
+  end
   return true
 end
--- after a scan: green and blue gear listed for less than its disenchanted materials fetch (at least 5 silver and
+-- after a scan: green, blue and purple gear listed for less than its disenchanted materials fetch (at least 5 silver and
 -- 10% under), in chat; the page's Market lists them too
 local function alertDisenchant()
   local hits = {}

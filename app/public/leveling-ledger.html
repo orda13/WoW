@@ -4409,6 +4409,7 @@ details.ab-lv[open] .ab-strip { display: none; }
     fetch("/api/ahhistory").then((r) => (r.ok ? r.json() : null)).then((d) => {
       AHH.loading = false;
       if (!d || !d.items) { if (!AHH.data) $("market").replaceChildren(el("p", "empty", "Couldn't load the price history.")); return; }
+      loadDisenchant();
       AHH.data = d; AHH.stats = new Map(); AHH.bySuffix = null; AHH.soldDays = {};
       renderMarket();
       loadAhSold();
@@ -4732,43 +4733,37 @@ details.ab-lv[open] .ab-strip { display: none; }
     wrap.append(per, v, f, deBox());
     return wrap;
   }
-  // ----- sell, disenchant or vendor: green armor and weapons. Classic's disenchanting table (Forever may differ):
-  // by item level, armor mostly gives dust and weapons mostly essence, with a small chance of a shard -----
-  const DE_TABLE = [ // [max item level, dust [name, avg], essence [name, avg], shard name, shard chance]
-    [15, ["Strange Dust", 1.5], ["Lesser Magic Essence", 1.5], null, 0], [20, ["Strange Dust", 2.5], ["Greater Magic Essence", 1.5], "Small Glimmering Shard", 0.05],
-    [25, ["Strange Dust", 5], ["Lesser Astral Essence", 1.5], "Small Glimmering Shard", 0.1], [30, ["Soul Dust", 1.5], ["Greater Astral Essence", 1.5], "Large Glimmering Shard", 0.05],
-    [35, ["Soul Dust", 3.5], ["Lesser Mystic Essence", 1.5], "Small Glowing Shard", 0.05], [40, ["Vision Dust", 1.5], ["Greater Mystic Essence", 1.5], "Large Glowing Shard", 0.05],
-    [45, ["Vision Dust", 3.5], ["Lesser Nether Essence", 1.5], "Small Radiant Shard", 0.05], [50, ["Dream Dust", 1.5], ["Greater Nether Essence", 1.5], "Large Radiant Shard", 0.05],
-    [55, ["Dream Dust", 3.5], ["Lesser Eternal Essence", 1.5], "Small Brilliant Shard", 0.05], [65, ["Illusion Dust", 1.5], ["Greater Eternal Essence", 1.5], "Large Brilliant Shard", 0.05],
-  ];
-  const matValue = (name) => { const m = MAT.byName && MAT.byName.get(name.toLowerCase()); return m ? ahValue(m.id) : 0; };
-  // blues give a shard (now and then a Nexus Crystal from item level 56); the Enchanting skill to disenchant, by item level
-  const DE_BLUE = [[25, "Small Glimmering Shard"], [30, "Large Glimmering Shard"], [35, "Small Glowing Shard"], [40, "Large Glowing Shard"],
-    [45, "Small Radiant Shard"], [50, "Large Radiant Shard"], [55, "Small Brilliant Shard"], [65, "Large Brilliant Shard"]];
-  const deSkill = (il) => il <= 20 ? 1 : il <= 60 ? Math.min(200, 25 * Math.ceil((il - 20) / 5)) : 225;
-  function deValue(m) {
-    if (!m || !m.il || (m.k !== "Armor" && m.k !== "Weapon")) return null;
-    if (m.q === 3) {
-      const b = DE_BLUE.find((r) => m.il <= r[0]); if (!b) return null;
-      const v = m.il >= 56 ? 0.995 * matValue(b[1]) + 0.005 * matValue("Nexus Crystal") : matValue(b[1]);
-      return v > 0 ? { v: Math.round(v), text: `1 ${b[1]}` + (m.il >= 56 ? ", now and then a Nexus Crystal" : ""), skill: deSkill(m.il) } : null;
-    }
-    if (m.q !== 2) return null;
-    const row = DE_TABLE.find((r) => m.il <= r[0]); if (!row) return null;
-    const weapon = m.k === "Weapon", shard = row[4];
-    const [dn, da] = row[1], [en, ea] = row[2];
-    const pd = weapon ? 0.2 : 0.75, pe = weapon ? 0.75 : 0.2;
-    const v = pd * da * matValue(dn) + pe * ea * matValue(en) + (row[3] ? shard * matValue(row[3]) : 0);
-    return { v: Math.round(v), text: `${Math.round(pd * 100)}% ${da} ${dn}, ${Math.round(pe * 100)}% ${ea} ${en}${row[3] ? `, ${Math.round(shard * 100)}% ${row[3]}` : ""}`, skill: deSkill(m.il) };
+  // ----- sell, disenchant or vendor. What armor and weapons disenchant into on Forever (disenchant-forever.json: Forever's
+  // own odds from Wowhead's WoW Forever database, by quality, weapon or armor and item level; items that can't be) -----
+  const DE = { data: null, noSet: null, loading: false };
+  function loadDisenchant() {
+    if (DE.data || DE.loading) return; DE.loading = true;
+    fetch("disenchant-forever.json").then((r) => r.json()).then((d) => { DE.data = d; DE.noSet = new Set(d.no); if (AHH.data) renderMarket(); }).catch(() => { DE.loading = false; });
   }
-  // green and blue gear listed (in the last 3 days) for less than its disenchanted materials sell for after the cut:
+  const deSkill = (il, q) => il <= 20 ? 1 : il <= 60 ? Math.min(200, 25 * Math.ceil((il - 20) / 5)) : q === 4 && il >= 80 ? 300 : 225;
+  // the expected value of disenchanting (materials at their usual auction price), what it gives, and the skill it needs
+  function deValue(m, id) {
+    if (!DE.data || !m || !m.il || m.il < 5 || (m.k !== "Armor" && m.k !== "Weapon")) return null;
+    if (id != null && DE.noSet.has(Number(String(id).split(":")[0]))) return null;
+    if (m.loc === "INVTYPE_BODY" || m.loc === "INVTYPE_TABARD") return null;
+    const kinds = DE.data.bands[m.q]; if (!kinds) return null;
+    const row = kinds[m.k === "Weapon" ? "weapon" : "armor"].find((r) => m.il <= r[0]); if (!row) return null;
+    let v = 0, priced = 0;
+    const parts = row[1].map(([pct, mat, lo, hi]) => {
+      const each = ahValue(mat); if (each) { v += pct / 100 * (lo + hi) / 2 * each; priced += pct; }
+      return `${pct}% ${lo === hi ? lo : lo + "-" + hi} ${DE.data.mats[mat] || "item " + mat}`;
+    });
+    if (priced < 50) return null;
+    return { v: Math.round(v), text: parts.join(", ") + (priced < 100 ? " (some unpriced)" : ""), skill: deSkill(m.il, m.q) };
+  }
+  // green, blue and purple gear listed (in the last 3 days) for less than its disenchanted materials sell for after the cut:
   // at least 5 silver and 10% more; the add-on lists the same after each scan, and on the item's tooltip
   function deFlipRows() {
     const out = [];
     for (const key of Object.keys(AHH.data.items)) {
-      const m = metaOf(key); if (!m || (m.q !== 2 && m.q !== 3)) continue;
+      const m = metaOf(key); if (!m || m.q < 2 || m.q > 4) continue;
       const s = freshNow(key); if (!s || !s.now) continue;
-      const de = deValue(m); if (!de || !de.v) continue;
+      const de = deValue(m, key); if (!de || !de.v) continue;
       const get = Math.floor(de.v * 0.95), gain = get - s.now;
       if (gain >= Math.max(500, s.now * 0.1)) out.push({ key, s, de, get, gain });
     }
@@ -4778,7 +4773,7 @@ details.ab-lv[open] .ab-strip { display: none; }
     const box = el("div", "mk-box"); box.append(el("h3", null, "Cheaper than disenchanting"));
     const rows = deFlipRows();
     box.querySelector("h3").append(tsmButton(() => [...new Set(rows.map((r) => r.key.split(":")[0]))], "gear to disenchant"));
-    if (!rows.length) { box.append(el("p", "muted", "No green or blue armor or weapon listed lately for less than its materials fetch. Scans in game fill this in (the add-on also says so in chat after a scan).")); return box; }
+    if (!rows.length) { box.append(el("p", "muted", "No green, blue or purple armor or weapon listed lately for less than its materials fetch. Scans in game fill this in (the add-on also says so in chat after a scan).")); return box; }
     const ench = Math.max(0, ...Object.values((S.known && S.known.byChar) || {}).map((k) => (k.profs && k.profs.Enchanting && k.profs.Enchanting.skill) || 0));
     box.append(marketTableRows(["Item", "Listed", "Materials fetch", "Gain", "Enchanting"], rows.slice(0, 20), (r) => {
       const g = moneyEl(r.get); g.title = "Expected materials: " + r.de.text + ", at their usual auction prices, less the 5% cut";
@@ -4786,7 +4781,7 @@ details.ab-lv[open] .ab-strip { display: none; }
       return [itemLink(r.key), moneyEl(r.s.now), g, (() => { const b = el("b", "rep-up", "+"); b.append(moneyEl(r.gain)); return b; })(), sk];
     }));
     if (rows.length > 20) box.append(el("p", "muted", `…and ${rows.length - 20} more.`));
-    box.append(el("p", "muted", "Disenchanting uses classic's table (Forever may differ): greens give dust or essence and now and then a shard, blues a shard. A listing may have sold since it was seen."));
+    box.append(el("p", "muted", "What each item disenchants into is Forever's own odds, from Wowhead's WoW Forever database (as tabled by Pint's Disenchant); items that can't be disenchanted are left out. A listing may have sold since it was seen."));
     return box;
   }
   const hasEnchanter = () => Object.values((S.known && S.known.byChar) || {}).some((k) => k.profs && k.profs.Enchanting);
@@ -4795,7 +4790,7 @@ details.ab-lv[open] .ab-strip { display: none; }
     const rows = [];
     for (const c of invChars()) for (const [id, q] of sellable(c)) {
       const m = metaOf(id); if (!m || m.q !== 2) continue;
-      const de = deValue(m), ah = ahValue(id), sell = Math.floor(ah * 0.95);
+      const de = deValue(m, id), ah = ahValue(id), sell = Math.floor(ah * 0.95);
       const best = [["auction", sell], ["disenchant", de ? de.v : 0], ["vendor", m.sell || 0]].sort((a, b) => b[1] - a[1])[0];
       rows.push({ id, c, q, m, de, sell, best });
     }
@@ -4805,7 +4800,7 @@ details.ab-lv[open] .ab-strip { display: none; }
       const d = r.de ? moneyEl(r.de.v) : el("span", "muted", "–"); if (r.de) d.title = "Expected materials: " + r.de.text;
       return [itemLink(r.id), `${isMe(r.c) ? "you" : r.c.name}${r.q > 1 ? " ×" + r.q : ""}`, r.sell ? moneyEl(r.sell) : "never seen", d, moneyEl(r.m.sell || 0), el("b", null, r.best[0])];
     }));
-    box.append(el("p", "muted", "Disenchanting uses classic's table (dust, essence and shards by item level); Forever's may differ. Materials are valued at their auction prices."));
+    box.append(el("p", "muted", "Disenchanting uses Forever's own odds (Wowhead's WoW Forever database). Materials are valued at their auction prices."));
     return box;
   }
   // ----- the cheapest upgrades for your gear, per slot: items listed lately that beat what you wear (item level), that

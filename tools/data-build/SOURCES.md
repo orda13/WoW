@@ -52,3 +52,11 @@ Facts only from every source (IDs, levels, coordinates, names, which boss drops 
 - Sources: classicwowforever.com/legacy (client 1.60.1.70862) and foreverchanges.pro/legacy-perks (1.60.1.71309), checked 2026-12-05. Wowhead's Legacy guide wouldn't load for us. Only facts are kept: challenge requirements, perk ranks and numbers, gates, the cap and the rewards' item ids; every description is our own wording.
 - Neither source gives grid positions, so the layout is ours (columns by gate, a perk that needs another to its right), and the icons are our pick of Blizzard icon names. Final bosses for the Spelunker dungeons the sources don't name are left blank.
 - Refresh: when a patch changes perks or challenges, edit the tables in the script and rerun it.
+
+## Disenchanting (Forever's odds)
+
+- `app/public/disenchant-forever.json` and `addon/LevelingLedger/DisenchantData.lua`, from `build_disenchant.py <PintsDisenchant folder>` (a clone of github.com/Pints-Addons/PintsDisenchant; its Lua is parsed as table literals, never run).
+- Source: Pint's Disenchant 1.2.5 (GPL-3.0, updated 2026-11-15): the `FOREVER` table in `DETooltip.lua`, Forever's own disenchant odds that it took from Wowhead's WoW Forever database (chance, material, min and max count by quality, weapon or armor and item level), and `NoDE.lua`, weapons and armor with no disenchant loot (CMaNGOS classic-db, GPL-2.0). Facts only; none of its code is used. Forever's enchanter-made wands that can't be disenchanted (ids as listed by DEValueTooltip, which has no license; ids only) are added by the script.
+- The item-level bands match Forever's client table ItemDisenchantLoot (wago.tools, build 1.60.1.71309); the client has no loot contents or skill requirements (those are server-side), so the Enchanting skill is classic's rule by item level.
+- Refresh: pull the newest Pint's Disenchant and rerun the script. 2026-12-14.
+
