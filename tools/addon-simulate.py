@@ -484,6 +484,13 @@ print('random suffixes:', {k: dict(v) for k, v in L.globals().LevelingLedgerDB.a
 L.execute('LL_NS.ahScan()')   # too soon
 L.execute('LevelingLedgerDB.ahScanAt = 0; C_AuctionHouse.ReplicateItems = nil; AHLIST = { { "Earthroot", 10, 900, 2449 } }; LL_NS.ahScan()'); tick()
 print('full scan (classic):', dict(L.globals().LevelingLedgerDB.ah[2449]))
+# disenchanting: Fortified Leggings (green mail, item level 30) listed under what its dust, essence and shards fetch;
+# the chat list after the scan, and the tooltip line
+L.execute('LevelingLedgerDB.ah[11083] = { p = 3000, n = 50, at = T }; LevelingLedgerDB.ah[11082] = { p = 2500, n = 20, at = T }; LevelingLedgerDB.ah[11084] = { p = 4000, n = 5, at = T }')
+L.execute('LevelingLedgerDB.ahScanAt = 0; AHLIST = { { "Fortified Leggings", 1, 1500, 15212 }, { "Fortified Leggings", 1, 9000, 15212 } }; LL_NS.ahScan()'); tick()
+print('disenchant value:', dict(L.eval('LL_NS.deValue(15212)')))
+L.execute('GameTooltip:SetItem("Fortified Leggings", "|cff1eff00|Hitem:15212::::::::30:::::|h[Fortified Leggings]|h|r")')
+print('gear tooltip:', list(L.eval('GameTooltip.lines').values()))
 slash('water 45'); slash('water off'); L.execute('LevelingLedgerWater:Hide(); T = T + 9000'); tick(); print('with reminders off:', water()[:7]); slash('water on')
 # talent plan reminders from Shared.lua: at level up, and /ledger talents
 L.execute('LevelingLedgerShared = LevelingLedgerShared or {}; LevelingLedgerShared.talents = { ["talwyn"] = { from = 10, picks = { "Ferocity 1/5", "Ferocity 2/5", "Ferocity 3/5", "Ferocity 4/5", "Ferocity 5/5", "Furor 1/3" } } }')

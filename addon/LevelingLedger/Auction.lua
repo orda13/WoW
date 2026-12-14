@@ -101,6 +101,7 @@ local function ladder(t)
   for i = #l, 13, -1 do l[i] = nil end
   return #l > 0 and l or nil
 end
+local targets -- your target prices (below)
 -- ---------- the price line on reagent tooltips ----------
 -- the newest price for an item: this account's own scans (LevelingLedgerDB.ah) or every device's, from the app
 -- (Shared.lua ah = { [id] = { copper each, listed, seen at } })
@@ -172,7 +173,7 @@ function ns.addPriceLine(tt, id)
 end
 
 -- your target prices, set on the Leveling Ledger page (Shared.lua targets = { [itemID] = copper each })
-local function targets() local sh = rawget(_G, "LevelingLedgerShared"); return type(sh) == "table" and type(sh.targets) == "table" and sh.targets or {} end
+targets = function() local sh = rawget(_G, "LevelingLedgerShared"); return type(sh) == "table" and type(sh.targets) == "table" and sh.targets or {} end
 local alerted = {}
 local function alertTargets()
   local t, hits = targets(), {}
@@ -190,9 +191,95 @@ local function alertTargets()
     print("  " .. ((ok and (link or name)) or ("item " .. h.id)) .. ": " .. (ns.coins and ns.coins(h.p) or h.p) .. " (target " .. (ns.coins and ns.coins(h.want) or h.want) .. ", " .. (h.n or 0) .. " listed)")
   end
 end
+-- ---------- disenchanting: what a green or blue armor or weapon breaks into, valued at auction prices ----------
+-- Classic's disenchanting table (Forever may differ), by item level. Greens: armor mostly dust, weapons mostly
+-- essence, a small chance of a shard. Blues: a shard (a Nexus Crystal now and then from item level 56).
+-- { max item level, dust id, dust avg, essence id, essence avg, shard id, shard chance, Enchanting skill to disenchant }
+local DE_GREEN = {
+  { 15, 10940, 1.5, 10938, 1.5, nil, 0, 1 }, { 20, 10940, 2.5, 10939, 1.5, 10978, 0.05, 1 },
+  { 25, 10940, 5, 10998, 1.5, 10978, 0.1, 25 }, { 30, 11083, 1.5, 11082, 1.5, 11084, 0.05, 50 },
+  { 35, 11083, 3.5, 11134, 1.5, 11138, 0.05, 75 }, { 40, 11137, 1.5, 11135, 1.5, 11139, 0.05, 100 },
+  { 45, 11137, 3.5, 11174, 1.5, 11177, 0.05, 125 }, { 50, 11176, 1.5, 11175, 1.5, 11178, 0.05, 150 },
+  { 55, 11176, 3.5, 16202, 1.5, 14343, 0.05, 175 }, { 65, 16204, 1.5, 16203, 1.5, 14344, 0.05, 225 },
+}
+local DE_BLUE = { { 25, 10978, 25 }, { 30, 11084, 50 }, { 35, 11138, 75 }, { 40, 11139, 100 }, { 45, 11177, 125 },
+  { 50, 11178, 150 }, { 55, 14343, 175 }, { 65, 14344, 225 } }
+local NEXUS = 20725
+-- what you'd get selling a material: its newest price, less the 5% cut
+-- (a scan in progress counts first: its prices are the newest)
+local function matSell(id) local s = seen[id]; if s and s.p and s.p > 0 then return s.p * 0.95 end local pr = ns.ahPrice(id); return pr and pr.p and pr.p > 0 and pr.p * 0.95 or nil end
+-- the expected value of disenchanting an item: { v = copper, skill = Enchanting needed, parts = "..." } or nil
+function ns.deValue(id)
+  id = tonumber(id); if not id then return nil end
+  local info = itemInfo(id)
+  local db = ns.db and ns.db()
+  local saved = db and db.ahinfo and db.ahinfo[id]
+  local q, il, gear, weapon
+  if info then q, il, gear, weapon = info.q, info.il, info.c == 2 or info.c == 4, info.c == 2
+  elseif saved then q, il, gear, weapon = saved.q, saved.il, saved.k == "Armor" or saved.k == "Weapon", saved.k == "Weapon" end
+  if not gear or not il or il < 5 or (q ~= 2 and q ~= 3) then return nil end
+  if q == 2 then
+    for _, r in ipairs(DE_GREEN) do
+      if il <= r[1] then
+        local pd, pe = weapon and 0.2 or 0.75, weapon and 0.75 or 0.2
+        local d, e, sh = matSell(r[2]), matSell(r[4]), r[6] and matSell(r[6])
+        if not d and not e then return nil end
+        local v = pd * r[3] * (d or 0) + pe * r[5] * (e or 0) + (sh and r[7] * sh or 0)
+        return { v = math.floor(v), skill = r[8], partial = not (d and e) }
+      end
+    end
+  else
+    for _, r in ipairs(DE_BLUE) do
+      if il <= r[1] then
+        local sh = matSell(r[2]); if not sh then return nil end
+        local v = il >= 56 and (0.995 * sh + 0.005 * (matSell(NEXUS) or 0)) or sh
+        return { v = math.floor(v), skill = r[3] }
+      end
+    end
+  end
+  return nil
+end
+local function enchanting()
+  local c = ns.char and ns.char(); local sk = c and c.skills and c.skills.Enchanting
+  return sk and tonumber(sk.rank) or 0
+end
+-- the tooltip line on green and blue gear: what it disenchants into, and whether the cheapest listing is under that
+function ns.addDeLine(tt, id, spaced)
+  if not tt or not id then return false end
+  local de = ns.deValue(id); if not de or de.v <= 0 then return false end
+  if not spaced then tt:AddLine(" ") end
+  local coins = ns.coins or function(c) return c .. "c" end
+  local pr = ns.ahPrice(id)
+  local right = "~" .. coins(de.v)
+  if pr and pr.p and pr.p > 0 and pr.p < de.v then right = right .. " |cff40ff40(listed for " .. coins(pr.p) .. ": " .. coins(de.v - pr.p) .. " less)|r" end
+  local need = enchanting() >= de.skill and "" or (" |cff9d9d9d(Enchanting " .. de.skill .. ")|r")
+  tt:AddDoubleLine("|cffa335eeDisenchants into|r" .. need, right, 1, 1, 1, 1, 1, 1)
+  return true
+end
+-- after a scan: green and blue gear listed for less than its disenchanted materials fetch (at least 5 silver and
+-- 10% under), in chat; the page's Market lists them too
+local function alertDisenchant()
+  local hits = {}
+  for id, s in pairs(seen) do
+    local de = ns.deValue(id)
+    if de and s.p and de.v - s.p >= math.max(500, s.p * 0.1) then hits[#hits + 1] = { id = id, p = s.p, v = de.v, n = s.n, skill = de.skill } end
+  end
+  if #hits == 0 then return end
+  table.sort(hits, function(a, b) return a.v - a.p > b.v - b.p end)
+  local mine = enchanting()
+  print("|cffd9aa5aLeveling Ledger|r: |cffa335eecheaper than its disenchanted materials|r (after the 5% cut on the materials):")
+  local get = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  for i, h in ipairs(hits) do
+    if i > 10 then print("  ...and " .. (#hits - 10) .. " more (Market, Buy and sell, on the page)") break end
+    local ok, name, link = pcall(get, h.id)
+    print("  " .. ((ok and (link or name)) or ("item " .. h.id)) .. ": " .. ns.coins(h.p) .. ", materials ~" .. ns.coins(h.v) .. " (+" .. ns.coins(h.v - h.p) .. ")"
+      .. ((h.n or 0) > 1 and (", " .. h.n .. " listed") or "") .. (mine < h.skill and (" |cff9d9d9d(Enchanting " .. h.skill .. ")|r") or ""))
+  end
+end
 local function flush()
   local db = ns.db and ns.db(); if not db or not next(seen) then return end
   pcall(alertTargets)
+  if ns.coins then pcall(alertDisenchant) end
   db.ah = db.ah or {}
   local t, count = now(), 0
   for id, s in pairs(seen) do db.ah[id] = { p = math.floor(s.p), n = s.n, at = t, l = ladder(s.t) } end

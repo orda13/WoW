@@ -4742,14 +4742,52 @@ details.ab-lv[open] .ab-strip { display: none; }
     [55, ["Dream Dust", 3.5], ["Lesser Eternal Essence", 1.5], "Small Brilliant Shard", 0.05], [65, ["Illusion Dust", 1.5], ["Greater Eternal Essence", 1.5], "Large Brilliant Shard", 0.05],
   ];
   const matValue = (name) => { const m = MAT.byName && MAT.byName.get(name.toLowerCase()); return m ? ahValue(m.id) : 0; };
+  // blues give a shard (now and then a Nexus Crystal from item level 56); the Enchanting skill to disenchant, by item level
+  const DE_BLUE = [[25, "Small Glimmering Shard"], [30, "Large Glimmering Shard"], [35, "Small Glowing Shard"], [40, "Large Glowing Shard"],
+    [45, "Small Radiant Shard"], [50, "Large Radiant Shard"], [55, "Small Brilliant Shard"], [65, "Large Brilliant Shard"]];
+  const deSkill = (il) => il <= 20 ? 1 : il <= 60 ? Math.min(200, 25 * Math.ceil((il - 20) / 5)) : 225;
   function deValue(m) {
-    if (!m || m.q !== 2 || !m.il) return null;
+    if (!m || !m.il || (m.k !== "Armor" && m.k !== "Weapon")) return null;
+    if (m.q === 3) {
+      const b = DE_BLUE.find((r) => m.il <= r[0]); if (!b) return null;
+      const v = m.il >= 56 ? 0.995 * matValue(b[1]) + 0.005 * matValue("Nexus Crystal") : matValue(b[1]);
+      return v > 0 ? { v: Math.round(v), text: `1 ${b[1]}` + (m.il >= 56 ? ", now and then a Nexus Crystal" : ""), skill: deSkill(m.il) } : null;
+    }
+    if (m.q !== 2) return null;
     const row = DE_TABLE.find((r) => m.il <= r[0]); if (!row) return null;
     const weapon = m.k === "Weapon", shard = row[4];
     const [dn, da] = row[1], [en, ea] = row[2];
     const pd = weapon ? 0.2 : 0.75, pe = weapon ? 0.75 : 0.2;
     const v = pd * da * matValue(dn) + pe * ea * matValue(en) + (row[3] ? shard * matValue(row[3]) : 0);
-    return { v: Math.round(v), text: `${Math.round(pd * 100)}% ${da} ${dn}, ${Math.round(pe * 100)}% ${ea} ${en}${row[3] ? `, ${Math.round(shard * 100)}% ${row[3]}` : ""}` };
+    return { v: Math.round(v), text: `${Math.round(pd * 100)}% ${da} ${dn}, ${Math.round(pe * 100)}% ${ea} ${en}${row[3] ? `, ${Math.round(shard * 100)}% ${row[3]}` : ""}`, skill: deSkill(m.il) };
+  }
+  // green and blue gear listed (in the last 3 days) for less than its disenchanted materials sell for after the cut:
+  // at least 5 silver and 10% more; the add-on lists the same after each scan, and on the item's tooltip
+  function deFlipRows() {
+    const out = [];
+    for (const key of Object.keys(AHH.data.items)) {
+      const m = metaOf(key); if (!m || (m.q !== 2 && m.q !== 3)) continue;
+      const s = freshNow(key); if (!s || !s.now) continue;
+      const de = deValue(m); if (!de || !de.v) continue;
+      const get = Math.floor(de.v * 0.95), gain = get - s.now;
+      if (gain >= Math.max(500, s.now * 0.1)) out.push({ key, s, de, get, gain });
+    }
+    return out.sort((a, b) => b.gain - a.gain);
+  }
+  function deFlipBox() {
+    const box = el("div", "mk-box"); box.append(el("h3", null, "Cheaper than disenchanting"));
+    const rows = deFlipRows();
+    box.querySelector("h3").append(tsmButton(() => [...new Set(rows.map((r) => r.key.split(":")[0]))], "gear to disenchant"));
+    if (!rows.length) { box.append(el("p", "muted", "No green or blue armor or weapon listed lately for less than its materials fetch. Scans in game fill this in (the add-on also says so in chat after a scan).")); return box; }
+    const ench = Math.max(0, ...Object.values((S.known && S.known.byChar) || {}).map((k) => (k.profs && k.profs.Enchanting && k.profs.Enchanting.skill) || 0));
+    box.append(marketTableRows(["Item", "Listed", "Materials fetch", "Gain", "Enchanting"], rows.slice(0, 20), (r) => {
+      const g = moneyEl(r.get); g.title = "Expected materials: " + r.de.text + ", at their usual auction prices, less the 5% cut";
+      const sk = el("span", ench >= r.de.skill ? "" : "muted", String(r.de.skill)); if (ench < r.de.skill) sk.title = ench ? `Your best enchanter is at ${ench}` : "None of your characters has Enchanting";
+      return [itemLink(r.key), moneyEl(r.s.now), g, (() => { const b = el("b", "rep-up", "+"); b.append(moneyEl(r.gain)); return b; })(), sk];
+    }));
+    if (rows.length > 20) box.append(el("p", "muted", `…and ${rows.length - 20} more.`));
+    box.append(el("p", "muted", "Disenchanting uses classic's table (Forever may differ): greens give dust or essence and now and then a shard, blues a shard. A listing may have sold since it was seen."));
+    return box;
   }
   const hasEnchanter = () => Object.values((S.known && S.known.byChar) || {}).some((k) => k.profs && k.profs.Enchanting);
   function deBox() {
@@ -5070,7 +5108,7 @@ details.ab-lv[open] .ab-strip { display: none; }
       }
       if (s.days >= 14) { const w = weekdayIndex([pid]); const v = w.pct.map((x) => (x == null ? null : x)); const ok = v.filter((x) => x != null); if (ok.length >= 5) ic.append(el("p", "muted", `This item usually costs least on ${WDF[v.indexOf(Math.min(...ok))]}s and most on ${WDF[v.indexOf(Math.max(...ok))]}s.`)); }
     } else ic.append(el("p", "muted", "Pick an item to see its prices day by day."));
-    grid.append(bl, sn, soldBox(), floodBox(), targetsBox(), wk, ic);
+    grid.append(bl, sn, deFlipBox(), soldBox(), floodBox(), targetsBox(), wk, ic);
     box.replaceChildren(head, bar, grid);
   }
   // what sold most in the last 24 hours, by gold changing hands (estimated from Blizzard's hourly snapshots)

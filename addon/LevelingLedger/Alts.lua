@@ -127,6 +127,7 @@ local function addTooltipLines(tt, id)
   if not tt or not id then return end
   local ok, rec = pcall(addRecipeLines, tt, id)
   local priced = ns.addPriceLine and ns.addPriceLine(tt, id)
+  if ns.addDeLine then local okd, de = pcall(ns.addDeLine, tt, id, priced); if okd and de then priced = true end end
   priced = priced or (ok and rec)
   local rows, totBg, totBk = {}, 0, 0
   local me = ns.char and ns.char()
