@@ -214,13 +214,13 @@ function ns.deResults(id)
   if not gear or not il or il < 5 or not D.bands[q or 0] then return nil end
   if info and (info.loc == "INVTYPE_BODY" or info.loc == "INVTYPE_TABARD" or info.loc == "" or info.loc == "INVTYPE_NON_EQUIP") then return nil end
   for _, r in ipairs(D.bands[q][weapon and 1 or 2]) do
-    if il <= r[1] then local out = {}; for i = 2, #r do out[#out + 1] = r[i] end; return out, deSkill(il, q) end
+    if il <= r[1] then local out = {}; for i = 2, #r do out[#out + 1] = r[i] end; return out, deSkill(il, q), r.classic end
   end
   return nil
 end
 -- the expected value of disenchanting an item: { v = copper, skill = Enchanting needed, partial = some materials unpriced } or nil
 function ns.deValue(id)
-  local res, skill = ns.deResults(id); if not res then return nil end
+  local res, skill, classic = ns.deResults(id); if not res then return nil end
   local v, priced, missing = 0, 0, 0
   for _, r in ipairs(res) do
     local each = matSell(r[2])
@@ -228,7 +228,7 @@ function ns.deValue(id)
   end
   -- most of the odds unpriced: no value to go on
   if priced < 50 then return nil end
-  return { v = math.floor(v), skill = skill, partial = missing > 0, res = res }
+  return { v = math.floor(v), skill = skill, partial = missing > 0, res = res, classic = classic }
 end
 local function enchanting()
   local c = ns.char and ns.char(); local sk = c and c.skills and c.skills.Enchanting
@@ -244,6 +244,7 @@ function ns.addDeLine(tt, id, spaced)
   local right = "~" .. coins(de.v)
   if pr and pr.p and pr.p > 0 and pr.p < de.v then right = right .. " |cff40ff40(listed for " .. coins(pr.p) .. ": " .. coins(de.v - pr.p) .. " less)|r" end
   local need = enchanting() >= de.skill and "" or (" |cff9d9d9d(Enchanting " .. de.skill .. ")|r")
+  if de.classic then need = need .. " |cff9d9d9d(classic's odds)|r" end
   tt:AddDoubleLine("|cffa335eeDisenchants into|r" .. need, right .. (de.partial and " |cff9d9d9d*|r" or ""), 1, 1, 1, 1, 1, 1)
   local get = (C_Item and C_Item.GetItemInfo) or GetItemInfo
   for _, r in ipairs(de.res) do

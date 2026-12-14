@@ -491,6 +491,11 @@ L.execute('LevelingLedgerDB.ahScanAt = 0; AHLIST = { { "Fortified Leggings", 1, 
 print('disenchant value:', dict(L.eval('LL_NS.deValue(15212)')))
 L.execute('GameTooltip:SetItem("Fortified Leggings", "|cff1eff00|Hitem:15212::::::::30:::::|h[Fortified Leggings]|h|r")')
 print('gear tooltip:', list(L.eval('GameTooltip.lines').values()))
+# an epic of item level 51 (Stonerender Gauntlets): Forever's odds skip 51-55, so classic's stand in, marked
+L.execute('_GII4 = GetItemInfo; GetItemInfo = function(l) local id = tonumber(tostring(l):match("item:(%d+)") or l); if id == 17007 then return "Stonerender Gauntlets", nil, 4, 51, 46, "Armor", "Mail", 1, "INVTYPE_HAND", 0, 11447, 4, 3 end return _GII4(l) end')
+L.execute('LevelingLedgerDB.ah[14343] = { p = 30000, n = 9, at = T }; LevelingLedgerDB.ah[20725] = { p = 500000, n = 2, at = T }')
+L.execute('GameTooltip:SetItem("Stonerender Gauntlets", "|cffa335ee|Hitem:17007::::::::51:::::|h[Stonerender Gauntlets]|h|r")')
+print('epic tooltip:', list(L.eval('GameTooltip.lines').values()))
 slash('water 45'); slash('water off'); L.execute('LevelingLedgerWater:Hide(); T = T + 9000'); tick(); print('with reminders off:', water()[:7]); slash('water on')
 # talent plan reminders from Shared.lua: at level up, and /ledger talents
 L.execute('LevelingLedgerShared = LevelingLedgerShared or {}; LevelingLedgerShared.talents = { ["talwyn"] = { from = 10, picks = { "Ferocity 1/5", "Ferocity 2/5", "Ferocity 3/5", "Ferocity 4/5", "Ferocity 5/5", "Furor 1/3" } } }')

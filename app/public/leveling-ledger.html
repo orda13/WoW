@@ -4754,7 +4754,7 @@ details.ab-lv[open] .ab-strip { display: none; }
       return `${pct}% ${lo === hi ? lo : lo + "-" + hi} ${DE.data.mats[mat] || "item " + mat}`;
     });
     if (priced < 50) return null;
-    return { v: Math.round(v), text: parts.join(", ") + (priced < 100 ? " (some unpriced)" : ""), skill: deSkill(m.il, m.q) };
+    return { v: Math.round(v), text: parts.join(", ") + (priced < 100 ? " (some unpriced)" : "") + (row[2] === "classic" ? " (classic's odds: Forever's aren't counted for this item level yet)" : ""), skill: deSkill(m.il, m.q), classic: row[2] === "classic" };
   }
   // green, blue and purple gear listed (in the last 3 days) for less than its disenchanted materials sell for after the cut:
   // at least 5 silver and 10% more; the add-on lists the same after each scan, and on the item's tooltip
@@ -4777,11 +4777,12 @@ details.ab-lv[open] .ab-strip { display: none; }
     const ench = Math.max(0, ...Object.values((S.known && S.known.byChar) || {}).map((k) => (k.profs && k.profs.Enchanting && k.profs.Enchanting.skill) || 0));
     box.append(marketTableRows(["Item", "Listed", "Materials fetch", "Gain", "Enchanting"], rows.slice(0, 20), (r) => {
       const g = moneyEl(r.get); g.title = "Expected materials: " + r.de.text + ", at their usual auction prices, less the 5% cut";
+      const mat = r.de.classic ? (() => { const w = el("span"); w.append(g, el("span", "muted", " (classic)")); w.title = g.title; return w; })() : g;
       const sk = el("span", ench >= r.de.skill ? "" : "muted", String(r.de.skill)); if (ench < r.de.skill) sk.title = ench ? `Your best enchanter is at ${ench}` : "None of your characters has Enchanting";
-      return [itemLink(r.key), moneyEl(r.s.now), g, (() => { const b = el("b", "rep-up", "+"); b.append(moneyEl(r.gain)); return b; })(), sk];
+      return [itemLink(r.key), moneyEl(r.s.now), mat, (() => { const b = el("b", "rep-up", "+"); b.append(moneyEl(r.gain)); return b; })(), sk];
     }));
     if (rows.length > 20) box.append(el("p", "muted", `…and ${rows.length - 20} more.`));
-    box.append(el("p", "muted", "What each item disenchants into is Forever's own odds, from Wowhead's WoW Forever database (as tabled by Pint's Disenchant); items that can't be disenchanted are left out. A listing may have sold since it was seen."));
+    box.append(el("p", "muted", "What each item disenchants into is Forever's own odds, from Wowhead's WoW Forever database (as tabled by Pint's Disenchant); where Forever's haven't been counted for an item level (epics of 46-55), classic's stand in, marked (classic). Items that can't be disenchanted are left out. A listing may have sold since it was seen."));
     return box;
   }
   const hasEnchanter = () => Object.values((S.known && S.known.byChar) || {}).some((k) => k.profs && k.profs.Enchanting);
