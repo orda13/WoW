@@ -218,17 +218,24 @@ function ns.deResults(id)
   end
   return nil
 end
--- the expected value of disenchanting an item: { v = copper, skill = Enchanting needed, partial = some materials unpriced } or nil
+-- the value of disenchanting an item, on the safe side: each result at its chance and its LOWEST count (the odds of
+-- each count within "1-3" aren't known), so v is what a disenchant fetches at worst on average; hi is the same at the
+-- highest counts. { v = copper, hi = copper, skill = Enchanting needed, partial = some materials unpriced } or nil
 function ns.deValue(id)
   local res, skill, classic = ns.deResults(id); if not res then return nil end
-  local v, priced, missing = 0, 0, 0
+  local v, hi, priced, missing = 0, 0, 0, 0
   for _, r in ipairs(res) do
     local each = matSell(r[2])
-    if each then v = v + r[1] / 100 * (r[3] + r[4]) / 2 * each; priced = priced + r[1] else missing = missing + r[1] end
+    if each then v = v + r[1] / 100 * r[3] * each; hi = hi + r[1] / 100 * r[4] * each; priced = priced + r[1] else missing = missing + r[1] end
   end
   -- most of the odds unpriced: no value to go on
   if priced < 50 then return nil end
-  return { v = math.floor(v), skill = skill, partial = missing > 0, res = res, classic = classic }
+  return { v = math.floor(v), hi = math.floor(hi), skill = skill, partial = missing > 0, res = res, classic = classic }
+end
+-- "1g 20s" or, when the counts vary, "1g 20s-2g 40s"
+local function deRange(lo, hi)
+  local coins = ns.coins or function(c) return c .. "c" end
+  return hi > lo and (coins(lo) .. "-" .. coins(hi)) or coins(lo)
 end
 local function enchanting()
   local c = ns.char and ns.char(); local sk = c and c.skills and c.skills.Enchanting
@@ -241,8 +248,8 @@ function ns.addDeLine(tt, id, spaced)
   if not spaced then tt:AddLine(" ") end
   local coins = ns.coins or function(c) return c .. "c" end
   local pr = ns.ahPrice(id)
-  local right = "~" .. coins(de.v)
-  if pr and pr.p and pr.p > 0 and pr.p < de.v then right = right .. " |cff40ff40(listed for " .. coins(pr.p) .. ": " .. coins(de.v - pr.p) .. " less)|r" end
+  local right = deRange(de.v, de.hi)
+  if pr and pr.p and pr.p > 0 and pr.p < de.v then right = right .. " |cff40ff40(listed for " .. coins(pr.p) .. ": +" .. deRange(de.v - pr.p, de.hi - pr.p) .. ")|r" end
   local need = enchanting() >= de.skill and "" or (" |cff9d9d9d(Enchanting " .. de.skill .. ")|r")
   if de.classic then need = need .. " |cff9d9d9d(classic's odds)|r" end
   tt:AddDoubleLine("|cffa335eeDisenchants into|r" .. need, right .. (de.partial and " |cff9d9d9d*|r" or ""), 1, 1, 1, 1, 1, 1)
@@ -260,17 +267,17 @@ local function alertDisenchant()
   local hits = {}
   for id, s in pairs(seen) do
     local de = ns.deValue(id)
-    if de and s.p and de.v - s.p >= math.max(500, s.p * 0.1) then hits[#hits + 1] = { id = id, p = s.p, v = de.v, n = s.n, skill = de.skill } end
+    if de and s.p and de.v - s.p >= math.max(500, s.p * 0.1) then hits[#hits + 1] = { id = id, p = s.p, v = de.v, hi = de.hi, n = s.n, skill = de.skill } end
   end
   if #hits == 0 then return end
   table.sort(hits, function(a, b) return a.v - a.p > b.v - b.p end)
   local mine = enchanting()
-  print("|cffd9aa5aLeveling Ledger|r: |cffa335eecheaper than its disenchanted materials|r (after the 5% cut on the materials):")
+  print("|cffd9aa5aLeveling Ledger|r: |cffa335eecheaper than its disenchanted materials|r (fewest to most of each, after the 5% cut):")
   local get = (C_Item and C_Item.GetItemInfo) or GetItemInfo
   for i, h in ipairs(hits) do
     if i > 10 then print("  ...and " .. (#hits - 10) .. " more (Market, Buy and sell, on the page)") break end
     local ok, name, link = pcall(get, h.id)
-    print("  " .. ((ok and (link or name)) or ("item " .. h.id)) .. ": " .. ns.coins(h.p) .. ", materials ~" .. ns.coins(h.v) .. " (+" .. ns.coins(h.v - h.p) .. ")"
+    print("  " .. ((ok and (link or name)) or ("item " .. h.id)) .. ": " .. ns.coins(h.p) .. ", materials " .. deRange(h.v, h.hi) .. " (+" .. deRange(h.v - h.p, h.hi - h.p) .. ")"
       .. ((h.n or 0) > 1 and (", " .. h.n .. " listed") or "") .. (mine < h.skill and (" |cff9d9d9d(Enchanting " .. h.skill .. ")|r") or ""))
   end
 end
