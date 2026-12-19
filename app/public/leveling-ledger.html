@@ -4788,23 +4788,40 @@ details.ab-lv[open] .ab-strip { display: none; }
     return box;
   }
   const hasEnchanter = () => Object.values((S.known && S.known.byChar) || {}).some((k) => k.profs && k.profs.Enchanting);
+  // every piece a character holds, with how many are soulbound (those can be disenchanted or vendored, not listed)
+  function heldGear(c) {
+    const out = new Map();
+    for (const [src, bnd] of [[c.bags || {}, c.bagsBound || {}], [c.bank || {}, c.bankBound || {}]])
+      for (const [id, q] of Object.entries(src)) { const h = out.get(id) || { q: 0, bound: 0 }; h.q += q; h.bound += Math.min(q, bnd[id] || 0); out.set(id, h); }
+    return out;
+  }
+  const QNAME = { 2: "green", 3: "blue", 4: "epic" };
   function deBox() {
-    const box = el("div", "mk-box"); box.append(el("h3", null, "Sell, disenchant or vendor: your greens"));
+    const box = el("div", "mk-box"); box.append(el("h3", null, "Sell, disenchant or vendor: your green, blue and epic gear"));
     const rows = [];
-    for (const c of invChars()) for (const [id, q] of sellable(c)) {
-      const m = metaOf(id); if (!m || m.q !== 2) continue;
-      const de = deValue(m, id), ah = ahValue(id), sell = Math.floor(ah * 0.95);
-      const best = [["auction", sell], ["disenchant", de ? de.v : 0], ["vendor", m.sell || 0]].sort((a, b) => b[1] - a[1])[0];
-      rows.push({ id, c, q, m, de, sell, best });
+    for (const c of invChars()) for (const [id, h] of heldGear(c)) {
+      const m = metaOf(id); if (!m || m.q < 2 || m.q > 4 || (m.k !== "Armor" && m.k !== "Weapon")) continue;
+      const bound = h.bound >= h.q, de = deValue(m, id), ah = ahValue(id), sell = bound ? 0 : Math.floor(ah * 0.95);
+      const get = de ? Math.floor(de.v * 0.95) : 0, getHi = de ? Math.floor(de.hi * 0.95) : 0;
+      const best = [["auction", sell], ["disenchant", get], ["vendor", m.sell || 0]].sort((a, b) => b[1] - a[1])[0];
+      rows.push({ id, c, q: h.q, bound, m, de, get, getHi, sell, ah, best });
     }
-    if (!rows.length) { box.append(el("p", "muted", "No green armor or weapons on your characters that the scans have details for.")); return box; }
+    if (!rows.length) { box.append(el("p", "muted", "No green, blue or epic armor or weapons on your characters that the add-on has details for. Version 1.0.77 notes the gear in your bags and bank; open your bags (and bank) once after updating.")); return box; }
     if (!hasEnchanter()) box.append(el("p", "muted", "None of your characters has Enchanting, so disenchanting needs a friend or a new enchanter."));
-    box.append(marketTableRows(["Item", "Who", "Auction (after cut)", "Disenchant", "Vendor", "Best"], rows.sort((a, b) => b.best[1] - a.best[1]).slice(0, 15), (r) => {
+    const quals = [2, 3, 4].filter((q) => rows.some((r) => r.m.q === q));
+    box.append(el("p", "muted", quals.map((q) => `${rows.filter((r) => r.m.q === q).length} ${QNAME[q]}`).join(", ") + ". Sorted by what the best choice fetches."));
+    box.append(marketTableRows(["Item", "Who", "Auction (after cut)", "Disenchant (after cut)", "Vendor", "Best"], rows.sort((a, b) => b.best[1] - a.best[1]).slice(0, 25), (r) => {
       const d = r.de ? el("span") : el("span", "muted", "–");
-      if (r.de) { d.append(moneyEl(r.de.v)); if (r.de.hi > r.de.v) d.append(document.createTextNode(" – "), moneyEl(r.de.hi)); d.title = "Fewest to most of each material: " + r.de.text; }
-      return [itemLink(r.id), `${isMe(r.c) ? "you" : r.c.name}${r.q > 1 ? " ×" + r.q : ""}`, r.sell ? moneyEl(r.sell) : "never seen", d, moneyEl(r.m.sell || 0), el("b", null, r.best[0])];
+      if (r.de) {
+        d.append(moneyEl(r.get)); if (r.getHi > r.get) d.append(document.createTextNode(" – "), moneyEl(r.getHi));
+        if (r.de.classic) d.append(el("span", "muted", " (classic)"));
+        d.title = "Fewest to most of each material: " + r.de.text + (r.de.skill > 1 ? `. Needs Enchanting ${r.de.skill}.` : "");
+      }
+      const a = r.bound ? el("span", "muted", "soulbound") : r.sell ? moneyEl(r.sell) : el("span", "muted", "never seen");
+      if (r.bound) a.title = "Soulbound: it can't be listed, only disenchanted or sold to a vendor.";
+      return [itemLink(r.id), `${isMe(r.c) ? "you" : r.c.name}${r.q > 1 ? " ×" + r.q : ""}`, a, d, moneyEl(r.m.sell || 0), el("b", null, r.best[1] ? r.best[0] : "–")];
     }));
-    box.append(el("p", "muted", "Disenchanting uses Forever's own odds (Wowhead's WoW Forever database). Materials are valued at their auction prices."));
+    box.append(el("p", "muted", "Disenchanting uses Forever's own odds (Wowhead's WoW Forever database), each material at its fewest to its most, at auction prices after the 5% cut. Soulbound pieces count too: they can be disenchanted or vendored, not listed."));
     return box;
   }
   // ----- the cheapest upgrades for your gear, per slot: items listed lately that beat what you wear (item level), that

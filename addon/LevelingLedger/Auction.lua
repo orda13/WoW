@@ -34,15 +34,22 @@ local function itemInfo(id)
 end
 -- what an item is, kept once per item (LevelingLedgerDB.ahinfo), for green or better armor and weapons: the page's
 -- upgrade finder, green gear and disenchant values use it
-local function keepInfo(id)
+local function keepInfo(id, held)
   local db = ns.db and ns.db(); if not db or not id then return nil end
   db.ahinfo = db.ahinfo or {}
   local have = db.ahinfo[id]
-  if have and have.il then return have end
+  -- gear you hold stays among the newest, so the page can value what's in your bags (soulbound epics included)
+  if have and have.il then if held then have.at = time() end return have end
   local info = itemInfo(id)
   if not info or (info.c ~= 2 and info.c ~= 4) or (info.q or 0) < 2 then return have end
   db.ahinfo[id] = { n = info.n, q = info.q, il = info.il, rl = info.rl, k = info.k, t = info.t, loc = info.loc, sell = info.sell, at = time() }
   return db.ahinfo[id]
+end
+-- the gear in your bags and bank (armor and weapons, green or better; the game may not have every item's details
+-- yet, and those are noted on a later bag change)
+function ns.noteHeld(items)
+  if type(items) ~= "table" then return end
+  for id in pairs(items) do local n = tonumber(id); if n then keepInfo(n, true) end end
 end
 -- an item's stats (+5 Agility, armor), by item or item and suffix (LevelingLedgerDB.ahstats["id"] / ["id:suffix"])
 local function keepStats(key, link)

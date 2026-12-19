@@ -327,6 +327,7 @@ local function scanBags()
   char.bags = got
   char.bagsBound = bound
   char.bagsAt = now()
+  if ns.noteHeld then ns.timed("held gear", function() ns.noteHeld(got) end) end
   local eq = bagItemsIn(1, n)
   if rb then local ok, id = pcall(bagItemIn, rb); if ok and id then eq[#eq + 1] = id end end
   char.bagItems = eq
@@ -365,6 +366,7 @@ local function scanBank()
   add(BI and (BI.Reagentbank or BI.ReagentBank))
   char.bank, char.bankBound = scanContainers(list)
   char.bankAt = now()
+  if ns.noteHeld then local bank = char.bank; ns.timed("held gear", function() ns.noteHeld(bank) end) end
   table.sort(bagSlots)
   local eq = {}
   for _, b in ipairs(bagSlots) do if not carried[b] then local ok, id = pcall(bagItemIn, b); if ok and id then eq[#eq + 1] = id end end end
