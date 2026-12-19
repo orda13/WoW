@@ -2,7 +2,8 @@
 -- which also saves the ledger so the app gets your progress. Never during a fight.
 --   /ledger water          when the next one is
 --   /ledger water 45       every 45 minutes (10 to 240)
---   /ledger water off      no reminders (/ledger water on brings them back)
+--   /ledger water off      no reminders (/ledger water on brings them back); also the window's "Turn off"
+--                          button, and Options > AddOns > Leveling Ledger (on/off, how often, how long Later waits)
 --   /ledger water snooze 10  "Later" waits 10 minutes (1 to 120; 15 by default). The window's 5, 10, 15, 30
 --                          and 60 buttons snooze for that long and remember it as the new "Later".
 local ADDON, ns = ...
@@ -17,6 +18,13 @@ local function now() return time() end
 local function every() return (B and B.every or 60) * 60 end
 local function snooze() local m = tonumber(B and B.snooze) or SNOOZE; return math.floor(math.max(1, math.min(120, m))) end
 local function due() return B and B.every ~= 0 and B.next and now() >= B.next end
+local optRefresh             -- set once the Options page exists: brings it up to date
+local function setOn(on)
+  if not B then return end
+  if on then if B.every == 0 then B.every = 60 end; B.next = now() + every(); print(TAG .. "water breaks every " .. (B.every) .. " minutes.")
+  else B.every = 0; print(TAG .. "water break reminders are off. Turn them back on in Options > AddOns > Leveling Ledger, or /ledger water on.") end
+  if optRefresh then pcall(optRefresh) end
+end
 local function mins(s)
   s = math.max(0, math.floor(s / 60 + 0.5))
   local h, m = math.floor(s / 60), s % 60
@@ -67,6 +75,13 @@ local function build()
   local no = CreateFrame("Button", nil, win, "UIPanelButtonTemplate"); no:SetSize(120, 22); no:SetPoint("BOTTOMLEFT", win, "BOTTOM", 6, 14); no:SetText("Later")
   no:SetScript("OnClick", function() later() end)
   win.ok, win.later = ok, no
+  -- turn the reminders off altogether (Options > AddOns > Leveling Ledger or /ledger water on brings them back)
+  local off = CreateFrame("Button", nil, win, "UIPanelButtonTemplate"); off:SetSize(74, 18); off:SetPoint("TOPRIGHT", -8, -8); off:SetText("Turn off")
+  off:SetScript("OnClick", function()
+    setOn(false)
+    if InCombatLockdown and InCombatLockdown() then hideAfterFight = true else win:Hide() end
+  end)
+  win.off = off
   -- how long to snooze: each button snoozes that long and becomes the new "Later"
   local lbl = win:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); lbl:SetText("Snooze for:")
   win.picks = {}
@@ -129,17 +144,70 @@ function ns.waterCommand(arg)
   if not B then print(TAG .. "not ready yet.") return end
   arg = (arg or ""):match("^%s*(.-)%s*$")
   local n = tonumber(arg)
-  if arg == "off" then B.every = 0; print(TAG .. "water break reminders are off. /ledger water on turns them back on.")
-  elseif arg == "on" then if B.every == 0 then B.every = 60 end; B.next = now() + every(); print(TAG .. "water breaks every " .. mins(every()) .. ".")
+  if arg == "off" then setOn(false)
+  elseif arg == "on" then setOn(true)
   elseif arg == "now" then remind()
   elseif arg:match("^snooze") then
     local m = tonumber(arg:match("^snooze%s+(%d+)"))
-    if m then B.snooze = math.floor(math.max(1, math.min(120, m))); showSnooze() end
+    if m then B.snooze = math.floor(math.max(1, math.min(120, m))); showSnooze(); if optRefresh then pcall(optRefresh) end end
     print(TAG .. "\"Later\" waits " .. mins(snooze() * 60) .. "." .. (m and "" or " /ledger water snooze 10 changes it (1 to 120 minutes)."))
   elseif n then
-    n = math.floor(math.max(10, math.min(240, n))); B.every = n; B.next = now() + every()
+    n = math.floor(math.max(10, math.min(240, n))); B.every = n; B.next = now() + every(); if optRefresh then pcall(optRefresh) end
     print(TAG .. "water breaks every " .. mins(every()) .. ".")
   elseif B.every == 0 then print(TAG .. "water break reminders are off. /ledger water on turns them back on.")
   else print(TAG .. "next water break in " .. mins((B.next or now()) - now()) .. " (every " .. mins(every()) .. "). /ledger water 45 changes it, /ledger water off stops them, /ledger water snooze 10 sets how long \"Later\" waits (now " .. mins(snooze() * 60) .. ").") end
 end
 ns.water = function() return B end
+
+-- Options > AddOns > Leveling Ledger: water breaks on or off, how often, and how long "Later" waits. The add-on's own
+-- frame, registered through the game's documented Settings API where the client has it (older clients:
+-- InterfaceOptions_AddCategory); nothing of Blizzard's is changed.
+local function numberBox(parent, label, x, y, lo, hi, get, set)
+  local t = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight"); t:SetPoint("TOPLEFT", x, y); t:SetText(label)
+  local e = CreateFrame("EditBox", nil, parent, "InputBoxTemplate"); e:SetSize(44, 20); e:SetPoint("LEFT", t, "RIGHT", 10, 0)
+  e:SetAutoFocus(false); e:SetNumeric(true); e:SetMaxLetters(3)
+  local u = parent:CreateFontString(nil, "OVERLAY", "GameFontDisable"); u:SetPoint("LEFT", e, "RIGHT", 6, 0); u:SetText("minutes (" .. lo .. " to " .. hi .. ")")
+  local function apply()
+    local n = tonumber(e:GetText())
+    if n and B then set(math.floor(math.max(lo, math.min(hi, n)))) end
+    e:SetText(tostring(get())); e:ClearFocus()
+    if optRefresh then pcall(optRefresh) end
+  end
+  e:SetScript("OnEnterPressed", apply); e:SetScript("OnEditFocusLost", apply)
+  e:SetScript("OnEscapePressed", function() e:SetText(tostring(get())); e:ClearFocus() end)
+  return e
+end
+local function buildOptions()
+  local p = CreateFrame("Frame"); p.name = "Leveling Ledger"
+  local h = p:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"); h:SetPoint("TOPLEFT", 16, -16); h:SetText("Leveling Ledger")
+  local sub = p:CreateFontString(nil, "OVERLAY", "GameFontNormal"); sub:SetPoint("TOPLEFT", 16, -48); sub:SetText("Water breaks")
+  local cb = CreateFrame("CheckButton", nil, p, "UICheckButtonTemplate"); cb:SetPoint("TOPLEFT", 14, -68)
+  -- the template's own label where the client has one (cb.Text), else ours beside it
+  local cbt = rawget(cb, "Text") or rawget(cb, "text")
+  if type(cbt) ~= "table" or not cbt.SetText then cbt = p:CreateFontString(nil, "OVERLAY", "GameFontHighlight"); cbt:SetPoint("LEFT", cb, "RIGHT", 2, 0) end
+  cbt:SetText("Remind me to drink some water and /reload (never during a fight)")
+  cb:SetScript("OnClick", function(self) setOn(self:GetChecked() and true or false) end)
+  local ev = numberBox(p, "Every", 20, -104, 10, 240, function() return (B and B.every ~= 0 and B.every) or 60 end,
+    function(n) B.every = n; B.next = now() + every() end)
+  local sn = numberBox(p, "\"Later\" waits", 20, -134, 1, 120, snooze,
+    function(n) B.snooze = n; showSnooze() end)
+  local note = p:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"); note:SetPoint("TOPLEFT", 20, -166); note:SetWidth(520); note:SetJustifyH("LEFT")
+  note:SetText("The reminder window's 5m to 60m buttons also set how long \"Later\" waits. Chat: /ledger water on, off, 45, snooze 10.")
+  optRefresh = function()
+    local on = B and B.every ~= 0
+    cb:SetChecked(on and true or false)
+    ev:SetText(tostring((B and B.every ~= 0 and B.every) or 60)); sn:SetText(tostring(snooze()))
+    for _, e in ipairs({ ev, sn }) do if e.SetEnabled then e:SetEnabled(on and true or false) end end
+  end
+  p:SetScript("OnShow", function() pcall(optRefresh) end)
+  local S = rawget(_G, "Settings")
+  if S and S.RegisterCanvasLayoutCategory and S.RegisterAddOnCategory then
+    local cat = S.RegisterCanvasLayoutCategory(p, "Leveling Ledger")
+    S.RegisterAddOnCategory(cat)
+  elseif rawget(_G, "InterfaceOptions_AddCategory") then
+    InterfaceOptions_AddCategory(p)
+  end
+end
+local of = CreateFrame("Frame")
+if ns.listen then ns.listen(of, "PLAYER_LOGIN") else pcall(of.RegisterEvent, of, "PLAYER_LOGIN") end
+of:SetScript("OnEvent", function() of:UnregisterAllEvents(); local ok, err = pcall(buildOptions); if not ok and ns.debug then pcall(ns.debug, "options: " .. tostring(err)) end; if optRefresh then pcall(optRefresh) end end)

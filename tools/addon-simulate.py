@@ -226,6 +226,8 @@ C_AuctionHouse.GetReplicateItemLink = function(k)
 function CanSendAuctionQuery() return true, true end
 function QueryAuctionItems(text, a, b, page, u, q, getAll) if getAll then FRAME_FIRE("AUCTION_ITEM_LIST_UPDATE") end end
 -- water break window
+Settings = { RegisterCanvasLayoutCategory = function(p, name) _OPT_PAGE = p; return { name = name } end, RegisterAddOnCategory = function() end }
+do local cf = CreateFrame; CreateFrame = function(kind, name, parent, tmpl, ...) local f = cf(kind, name, parent, tmpl, ...); if kind == "CheckButton" and tmpl == "UICheckButtonTemplate" and _OPT_PAGE == nil then _OPT_CB = f end; function f:GetChecked() return rawget(self, "checked") end; return f end end
 function InCombatLockdown() return COMBAT or false end
 function ReloadUI() RELOADED = true end
 function print(...) io.write(table.concat({...}, " ") .. "\n") end
@@ -475,6 +477,13 @@ L.execute('LevelingLedgerWater.later.scripts.OnClick()'); print('Later now waits
 slash('water snooze 30'); print('snooze saved:', L.eval('LevelingLedgerDB.breaks.snooze'))
 slash('water snooze 999'); print('clamped:', L.eval('LevelingLedgerDB.breaks.snooze'))
 slash('water snooze'); slash('water')
+# turning reminders off: the window's Turn off button, then the Options page (Options > AddOns > Leveling Ledger)
+slash('water now'); L.execute('LevelingLedgerWater.off.scripts.OnClick()')
+print('turned off from the window:', L.eval('LevelingLedgerDB.breaks.every'), 'window shown:', L.globals().LevelingLedgerWater.shown)
+L.execute('T = T + 7200'); tick(); print('two hours later, window shown:', L.globals().LevelingLedgerWater.shown)
+print('options page registered:', L.eval('_OPT_PAGE ~= nil'))
+L.execute('_OPT_PAGE.scripts.OnShow(_OPT_PAGE)'); print('checkbox shows off:', L.eval('_OPT_CB.checked'))
+L.execute('_OPT_CB.checked = true; _OPT_CB.scripts.OnClick(_OPT_CB)'); print('on again from Options, every:', L.eval('LevelingLedgerDB.breaks.every'))
 print('Reload now is a secure /reload:', L.eval('function() return LevelingLedgerWater.ok.attrs and LevelingLedgerWater.ok.attrs.macrotext end')())
 # full auction scan: the button appears on the auction window; newer style first, then classic; 15-minute limit
 # the window doesn't exist yet when the game says the auction house opened (it loads on first use): no button yet,
