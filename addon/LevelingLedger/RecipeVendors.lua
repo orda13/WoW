@@ -6,7 +6,8 @@
 --   /ledger recipes    lists them
 local ADDON, ns = ...
 local TAG = "|cffd9aa5aLeveling Ledger|r: "
-local ICON = "Interface\\AddOns\\Questie\\Icons\\available.blp"
+-- a recipe scroll, so a vendor pin stands apart from Questie's quest icons (the "!" of a quest to pick up)
+local ICON = "Interface\\Icons\\INV_Scroll_03"
 
 local function needs()
   local all = rawget(_G, "LevelingLedgerShared") and LevelingLedgerShared.recipes
