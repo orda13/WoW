@@ -197,7 +197,7 @@ local QMODS = {
   QuestieDB = { GetQuest = function(id) if id == 999 then return { name = "The Balance of Nature", level = 5, Starts = { NPC = { 2079 } } } end end },
   QuestieMap = { ShowNPC = function(self, npc, icon, scale, title, body) table.insert(PINS, npc .. " " .. title) end,
     DrawManualIcon = function(self, data, area, x, y, typ) BOOKPINS[data.id] = data.ManualTooltipData.Title .. " @" .. area .. " " .. x .. "," .. y; return {} end,
-    UnloadManualFrames = function(self, id, typ) BOOKPINS[id] = nil end },
+    UnloadManualFrames = function(self, id, typ) BOOKPINS[id] = nil; UNPINS = UNPINS or {}; table.insert(UNPINS, id .. " " .. tostring(typ)) end },
   ZoneDB = { GetAreaIdByUiMapId = function(self, m) return m + 100000 end },
   QuestieQuest = { UnhideQuest = function(self, id) UNHIDDEN[#UNHIDDEN + 1] = id; Questie.db.char.hidden[id] = nil end },
 }
@@ -262,6 +262,14 @@ L.execute('LevelingLedgerShared = LevelingLedgerShared or {}; LevelingLedgerShar
 fire('ADDON_LOADED', 'LevelingLedger'); fire('PLAYER_LOGIN')
 print('item name for an unloaded item, after the game sent it:', L.eval('LevelingLedgerDB.items[2592] and LevelingLedgerDB.items[2592].n'))
 print('plan: tracked', dict(L.globals().WATCHED), '| pins', list(L.globals().PINS.values()), '| unhidden', list(L.globals().UNHIDDEN.values()))
+# recipe vendors: a recipe bought (in the bags) or learned is no longer needed; the vendor's pin goes once it sells
+# nothing else you need
+L.execute('LevelingLedgerShared.recipes.talwyn.items[271901] = "Pattern: Red Linen Robe"; table.insert(LevelingLedgerShared.recipes.talwyn.npcs[256729], 271901)')
+L.execute('UNPINS = {}; _GIC0 = GetItemCount; GetItemCount = function(id, ...) if id == 271900 then return 1 end return _GIC0(id, ...) end')
+fire('BAG_UPDATE_DELAYED'); print('bought one, vendor still sells another, unpinned:', list(L.globals().UNPINS.values()))
+fire('CHAT_MSG_SYSTEM', 'You have learned how to create a new item: Red Linen Robe.'); print('learned the other, unpinned:', list(L.globals().UNPINS.values()))
+print('remembered:', L.eval('(function() local o = {} for k, t in pairs(LevelingLedgerDB.recipesGot) do for id in pairs(t) do o[#o + 1] = k .. ":" .. id end end table.sort(o) return table.concat(o, " ") end)()'))
+L.execute('GetItemCount = _GIC0')
 slash_ = L.eval('SlashCmdList.LEVELINGLEDGER'); slash_('plan'); fire('PLAYER_ENTERING_WORLD', True, False)
 L.execute('T = T + 1800; state.xp = 10000; REST = 500'); fire('PLAYER_XP_UPDATE')
 # 5 kills that give you XP (yours, your pet's and a party member's) and a player kill with no XP: kills come from the XP messages
