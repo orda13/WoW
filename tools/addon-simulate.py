@@ -466,6 +466,15 @@ L.execute('LevelingLedgerWater.later.scripts.OnClick()'); print('after Later:', 
 L.execute('T = T + 900'); tick(); print('15 min later:', water())
 L.execute('COMBAT = true; LevelingLedgerWater.later.scripts.OnClick()'); print('Later in a fight, window shown:', L.globals().LevelingLedgerWater.shown)
 L.execute('COMBAT = false'); fire('PLAYER_REGEN_ENABLED'); print('after the fight, window shown:', L.globals().LevelingLedgerWater.shown)
+# snooze length: a picked length snoozes that long and becomes the new "Later"; /ledger water snooze sets it
+L.execute('T = T + 3600'); tick(); print('due again:', water()[:6])
+L.execute('LevelingLedgerWater.picks[1].scripts.OnClick()'); print('picked 5 min, window:', water()[:6])
+L.execute('T = T + 299'); tick(); print('4:59 later:', water()[:6])
+L.execute('T = T + 2'); tick(); print('5 min later:', water()[:6])
+L.execute('LevelingLedgerWater.later.scripts.OnClick()'); print('Later now waits 5:', L.eval('LevelingLedgerDB.breaks.next - T'))
+slash('water snooze 30'); print('snooze saved:', L.eval('LevelingLedgerDB.breaks.snooze'))
+slash('water snooze 999'); print('clamped:', L.eval('LevelingLedgerDB.breaks.snooze'))
+slash('water snooze'); slash('water')
 print('Reload now is a secure /reload:', L.eval('function() return LevelingLedgerWater.ok.attrs and LevelingLedgerWater.ok.attrs.macrotext end')())
 # full auction scan: the button appears on the auction window; newer style first, then classic; 15-minute limit
 # the window doesn't exist yet when the game says the auction house opened (it loads on first use): no button yet,

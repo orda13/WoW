@@ -3,15 +3,19 @@
 --   /ledger water          when the next one is
 --   /ledger water 45       every 45 minutes (10 to 240)
 --   /ledger water off      no reminders (/ledger water on brings them back)
+--   /ledger water snooze 10  "Later" waits 10 minutes (1 to 120; 15 by default). The window's 5, 10, 15, 30
+--                          and 60 buttons snooze for that long and remember it as the new "Later".
 local ADDON, ns = ...
 local TAG = "|cffd9aa5aLeveling Ledger|r: "
-local SNOOZE = 15 * 60       -- "Later" asks again in 15 minutes
+local SNOOZE = 15            -- "Later" asks again in this many minutes, unless you picked another (B.snooze)
+local CHOICES = { 5, 10, 15, 30, 60 }
 local AWAY = 10 * 60         -- logged out this long counts as a break already
-local B                      -- LevelingLedgerDB.breaks: { every = minutes or 0, next, since (this stretch began), shownAt, alive }
+local B                      -- LevelingLedgerDB.breaks: { every = minutes or 0, snooze = minutes, next, since (this stretch began), shownAt, alive }
 local pending = false        -- due, waiting for the fight to end
 
 local function now() return time() end
 local function every() return (B and B.every or 60) * 60 end
+local function snooze() local m = tonumber(B and B.snooze) or SNOOZE; return math.floor(math.max(1, math.min(120, m))) end
 local function due() return B and B.every ~= 0 and B.next and now() >= B.next end
 local function mins(s)
   s = math.max(0, math.floor(s / 60 + 0.5))
@@ -26,8 +30,22 @@ end
 local win
 -- (the window holds a secure button, so it can't hide during a fight: that waits for the fight to end)
 local hideAfterFight = false
-local function later()
-  if B then B.next = now() + SNOOZE end
+local function showSnooze()
+  if not win then return end
+  local cur = snooze()
+  win.later:SetText("Later (" .. cur .. " min)")
+  for _, b in ipairs(win.picks) do
+    local on = b.minutes == cur
+    local fs = b.GetFontString and b:GetFontString()
+    if fs and fs.SetTextColor then fs:SetTextColor(on and 1 or 0.8, on and 0.82 or 0.8, on and 0 or 0.8) end
+    if b.LockHighlight then if on then b:LockHighlight() else b:UnlockHighlight() end end
+  end
+end
+-- minutes: a length picked in the window, which also becomes the new "Later"
+local function later(minutes)
+  if B and type(minutes) == "number" then B.snooze = minutes end
+  if B then B.next = now() + snooze() * 60 end
+  if B and type(minutes) == "number" then print(TAG .. "next water break in " .. mins(snooze() * 60) .. ". \"Later\" now waits " .. mins(snooze() * 60) .. ".") end
   if not win then return end
   if InCombatLockdown and InCombatLockdown() then hideAfterFight = true else win:Hide() end
 end
@@ -35,7 +53,7 @@ local function build()
   if win then return win end
   win = CreateFrame("Frame", "LevelingLedgerWater", UIParent, ns.BACKDROP_TEMPLATE)
   if ns.styleFrame then ns.styleFrame(win, 0.95) end
-  win:SetSize(340, 132); win:SetPoint("TOP", UIParent, "TOP", 0, -140)
+  win:SetSize(340, 162); win:SetPoint("TOP", UIParent, "TOP", 0, -140)
   win:SetFrameStrata("DIALOG"); win:SetClampedToScreen(true)
   win:EnableMouse(true); win:SetMovable(true); win:RegisterForDrag("LeftButton")
   win:SetScript("OnDragStart", win.StartMoving); win:SetScript("OnDragStop", win.StopMovingOrSizing)
@@ -47,8 +65,21 @@ local function build()
   ok:SetSize(120, 22); ok:SetPoint("BOTTOMRIGHT", win, "BOTTOM", -6, 14); ok:SetText("Reload now")
   ok:SetScript("PreClick", function() if B then B.since = now() end end)
   local no = CreateFrame("Button", nil, win, "UIPanelButtonTemplate"); no:SetSize(120, 22); no:SetPoint("BOTTOMLEFT", win, "BOTTOM", 6, 14); no:SetText("Later")
-  no:SetScript("OnClick", later)
+  no:SetScript("OnClick", function() later() end)
   win.ok, win.later = ok, no
+  -- how long to snooze: each button snoozes that long and becomes the new "Later"
+  local lbl = win:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); lbl:SetText("Snooze for:")
+  win.picks = {}
+  local bw, gap = 40, 4
+  local total = #CHOICES * bw + (#CHOICES - 1) * gap
+  lbl:SetPoint("BOTTOMRIGHT", win, "BOTTOM", -total / 2 + 30, 48)
+  for i, m in ipairs(CHOICES) do
+    local b = CreateFrame("Button", nil, win, "UIPanelButtonTemplate"); b:SetSize(bw, 20)
+    b:SetPoint("BOTTOMLEFT", win, "BOTTOM", -total / 2 + 36 + (i - 1) * (bw + gap), 46)
+    b:SetText(m .. "m"); b.minutes = m
+    b:SetScript("OnClick", function() later(m) end)
+    win.picks[i] = b
+  end
   win:Hide()
   return win
 end
@@ -56,11 +87,12 @@ end
 local function remind()
   pending = false
   local played = mins(now() - (B.since or now()))
-  B.shownAt = now(); B.next = now() + every()  -- "Later" moves this up to 15 minutes from now
+  B.shownAt = now(); B.next = now() + every()  -- "Later" moves this up to the snooze length from now
   if PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then pcall(PlaySound, SOUNDKIT.RAID_WARNING) end
   print(TAG .. "|cff66ccffwater break!|r Drink some water, then type /reload to save your ledger.")
   local w = build()
   w.text:SetText("You've been playing for " .. played .. ".\nDrink a glass of water, stretch a bit,\nand reload to save your Leveling Ledger.")
+  showSnooze()
   w:Show()
 end
 
@@ -100,10 +132,14 @@ function ns.waterCommand(arg)
   if arg == "off" then B.every = 0; print(TAG .. "water break reminders are off. /ledger water on turns them back on.")
   elseif arg == "on" then if B.every == 0 then B.every = 60 end; B.next = now() + every(); print(TAG .. "water breaks every " .. mins(every()) .. ".")
   elseif arg == "now" then remind()
+  elseif arg:match("^snooze") then
+    local m = tonumber(arg:match("^snooze%s+(%d+)"))
+    if m then B.snooze = math.floor(math.max(1, math.min(120, m))); showSnooze() end
+    print(TAG .. "\"Later\" waits " .. mins(snooze() * 60) .. "." .. (m and "" or " /ledger water snooze 10 changes it (1 to 120 minutes)."))
   elseif n then
     n = math.floor(math.max(10, math.min(240, n))); B.every = n; B.next = now() + every()
     print(TAG .. "water breaks every " .. mins(every()) .. ".")
   elseif B.every == 0 then print(TAG .. "water break reminders are off. /ledger water on turns them back on.")
-  else print(TAG .. "next water break in " .. mins((B.next or now()) - now()) .. " (every " .. mins(every()) .. "). /ledger water 45 changes it, /ledger water off stops them.") end
+  else print(TAG .. "next water break in " .. mins((B.next or now()) - now()) .. " (every " .. mins(every()) .. "). /ledger water 45 changes it, /ledger water off stops them, /ledger water snooze 10 sets how long \"Later\" waits (now " .. mins(snooze() * 60) .. ").") end
 end
 ns.water = function() return B end
